@@ -1,0 +1,6 @@
+project: PLADIPA Municipal - Plataforma Digital de Pacientes
+version: 1.0.0
+domain: saude-municipal-cadastro-pacientes
+schema: docs/database-schema.sql
+rules: {}
+ui_spec: docs/ui-spec.md

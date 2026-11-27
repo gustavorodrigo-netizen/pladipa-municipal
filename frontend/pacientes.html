@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel - PLADIPA Municipal</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="app-page dashboard-page">
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <span class="brand-mark" aria-hidden="true">&#10010;</span>
+            <div class="brand-text">
+                <strong>PLADIPA</strong>
+                <span>Municipal</span>
+            </div>
+        </div>
+
+        <p class="sidebar-label">Navegação</p>
+        <nav class="sidebar-nav" aria-label="Navegação principal">
+            <a class="nav-item active" href="/pacientes" aria-current="page">
+                <span class="nav-ico" aria-hidden="true">&#9638;</span> Painel
+            </a>
+            <a class="nav-item" href="/pacientes#pacientesLista">
+                <span class="nav-ico" aria-hidden="true">&#9776;</span> Pacientes
+            </a>
+            <a class="nav-item" href="/pacientes#resumoGraficos">
+                <span class="nav-ico" aria-hidden="true">&#9675;</span> Indicadores
+            </a>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <div class="sidebar-user">
+                <div class="sidebar-avatar" aria-hidden="true">PL</div>
+                <div class="sidebar-user-info">
+                    <strong id="sidebarNome">&mdash;</strong>
+                    <span id="usuarioPerfil">&mdash;</span>
+                    <span id="sidebarMicroarea" class="sidebar-microarea">&mdash;</span>
+                </div>
+            </div>
+            <button type="button" id="logoutBtn" class="sidebar-logout">Sair da conta</button>
+        </div>
+    </aside>
+
+    <div class="app-shell">
+        <header class="topbar dashboard-topbar">
+            <div class="topbar-search">
+                <span class="search-ico" aria-hidden="true">&#9906;</span>
+                <label class="sr-only" for="buscaInput">Buscar paciente por nome ou CPF</label>
+                <input type="search" id="buscaInput" form="filtrosForm"
+                       placeholder="Buscar paciente por nome ou CPF..." autocomplete="off">
+            </div>
+            <span class="topbar-context">Plataforma Digital de Pacientes</span>
+        </header>
+
+        <main class="app-main">
+            <div class="page-header">
+                <div>
+                    <h2>Painel de acompanhamento</h2>
+                    <p class="page-subtitle">Indicadores e pacientes conforme seu perfil de acesso.</p>
+                </div>
+                <a href="/pacientes/novo" id="novoPacienteBtn" class="btn btn-primary btn-auto">+ Novo Paciente</a>
+            </div>
+
+            <!-- Resumo gerencial: 4 KPIs, graficos e listagens inferiores -->
+            <section id="dashboard-resumo" class="dashboard-resumo" aria-labelledby="resumoTitulo">
+                <div class="section-header">
+                    <h3 id="resumoTitulo">Resumo geral</h3>
+                    <span class="section-legend">Dados atualizados em tempo real</span>
+                </div>
+                <div id="resumoErro" class="error-message" role="alert" aria-live="polite"></div>
+
+                <div class="resumo-cards">
+                    <article class="resumo-card kpi-card">
+                        <div class="kpi-head">
+                            <span class="resumo-card-label">Pacientes</span>
+                            <span class="kpi-ico" aria-hidden="true">&#9679;</span>
+                        </div>
+                        <strong id="totalPacientes" class="resumo-card-valor">&mdash;</strong>
+                        <span class="kpi-desc">no escopo do seu perfil</span>
+                    </article>
+                    <article class="resumo-card kpi-card">
+                        <div class="kpi-head">
+                            <span class="resumo-card-label">Tratamentos</span>
+                            <span class="kpi-ico" aria-hidden="true">&#10010;</span>
+                        </div>
+                        <strong id="totalTratamentos" class="resumo-card-valor">&mdash;</strong>
+                        <span class="kpi-desc">acompanhamentos ativos</span>
+                    </article>
+                    <article class="resumo-card kpi-card">
+                        <div class="kpi-head">
+                            <span class="resumo-card-label">Medicações</span>
+                            <span class="kpi-ico" aria-hidden="true">&#9678;</span>
+                        </div>
+                        <strong id="totalMedicacoes" class="resumo-card-valor">&mdash;</strong>
+                        <span class="kpi-desc">itens em uso</span>
+                    </article>
+                    <article class="resumo-card kpi-card">
+                        <div class="kpi-head">
+                            <span class="resumo-card-label">Condições</span>
+                            <span class="kpi-ico" aria-hidden="true">&#9635;</span>
+                        </div>
+                        <strong id="totalCondicoes" class="resumo-card-valor">&mdash;</strong>
+                        <span class="kpi-desc">condições monitoradas</span>
+                    </article>
+                </div>
+
+                <div id="resumoGraficos" class="resumo-graficos">
+                    <div class="card grafico-card">
+                        <h4>Pacientes por sexo</h4>
+                        <div class="grafico-canvas">
+                            <canvas id="graficoSexo"></canvas>
+                            <p id="graficoSexoVazio" class="empty-message" hidden>Sem dados para exibir.</p>
+                        </div>
+                    </div>
+                    <div class="card grafico-card">
+                        <h4>Tratamentos por condição</h4>
+                        <div class="grafico-canvas">
+                            <canvas id="graficoCondicao"></canvas>
+                            <p id="graficoCondicaoVazio" class="empty-message" hidden>Sem dados para exibir.</p>
+                        </div>
+                    </div>
+                    <div class="card grafico-card">
+                        <h4>Medicações por forma farmacêutica</h4>
+                        <div class="grafico-canvas">
+                            <canvas id="graficoForma"></canvas>
+                            <p id="graficoFormaVazio" class="empty-message" hidden>Sem dados para exibir.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="painel-inferior">
+                    <section class="card condicoes-card" aria-labelledby="condicoesTitulo">
+                        <h4 id="condicoesTitulo">Condições clínicas</h4>
+                        <ul id="condicoesLista" class="condicoes-lista">
+                            <li class="empty-message">Carregando&hellip;</li>
+                        </ul>
+                    </section>
+                </div>
+            </section>
+
+            <div id="listError" class="error-message" role="alert" aria-live="polite"></div>
+
+            <section id="pacientesLista" aria-labelledby="pacientesTitulo">
+                <div class="section-header">
+                    <h3 id="pacientesTitulo">Pacientes</h3>
+                </div>
+
+                <!-- Busca e filtros combináveis (F05, F07); a busca rapida fica no header -->
+                <form id="filtrosForm" class="card filtros-card" role="search">
+                    <div class="filtros-grid">
+                        <div class="form-group">
+                            <label for="sexoFiltro">Sexo</label>
+                            <select id="sexoFiltro" name="sexo">
+                                <option value="">Todos</option>
+                                <option value="F">Feminino</option>
+                                <option value="M">Masculino</option>
+                                <option value="O">Outro</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="visitaInicio">Última visita (de)</label>
+                            <input type="date" id="visitaInicio" name="ultima_visita_inicio">
+                        </div>
+                        <div class="form-group">
+                            <label for="visitaFim">Última visita (até)</label>
+                            <input type="date" id="visitaFim" name="ultima_visita_fim">
+                        </div>
+                    </div>
+                    <div class="form-actions filtros-actions">
+                        <button type="submit" class="btn btn-primary btn-auto">Filtrar</button>
+                        <button type="button" id="limparFiltrosBtn" class="btn btn-secondary btn-auto">Limpar</button>
+                    </div>
+                </form>
+
+                <div class="card table-card">
+                    <table class="pacientes-table">
+                        <thead>
+                            <tr>
+                                <th>Nome</th>
+                                <th>CPF</th>
+                                <th>Microárea</th>
+                                <th>Data de Nascimento</th>
+                                <th>Telefone</th>
+                                <th>Última Visita</th>
+                                <th>Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="pacientesBody"></tbody>
+                    </table>
+                    <p id="emptyMessage" class="empty-message" hidden>Nenhum paciente cadastrado.</p>
+                </div>
+
+                <nav class="pagination" aria-label="Paginação de pacientes">
+                    <button type="button" id="paginaAnterior" class="btn btn-secondary btn-auto">← Anterior</button>
+                    <span id="paginaInfo" aria-live="polite">Página 1 de 1</span>
+                    <button type="button" id="paginaProxima" class="btn btn-secondary btn-auto">Próxima →</button>
+                </nav>
+            </section>
+        </main>
+    </div>
+
+    <!-- Modal de confirmação de exclusão (F04) -->
+    <div id="deleteModal" class="modal" hidden>
+        <div class="modal-backdrop" data-close-modal></div>
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+            <h3 id="deleteModalTitle">Confirmar exclusão</h3>
+            <p id="deleteModalMessage">Deseja realmente excluir este paciente?</p>
+            <div class="form-actions">
+                <button type="button" id="confirmDeleteBtn" class="btn btn-danger btn-auto">Excluir</button>
+                <button type="button" class="btn btn-secondary btn-auto" data-close-modal>Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Chart.js via CDN (somente leitura, usado nos gráficos do resumo) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="/static/pacientes.js"></script>
+</body>
+</html>

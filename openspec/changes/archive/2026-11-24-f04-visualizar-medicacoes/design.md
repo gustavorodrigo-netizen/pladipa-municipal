@@ -1,0 +1,3 @@
+# Design Técnico: F08 — Visualizar Medicação
+* **Endpoint (Acesso: `GESTOR`, `ACS`, `ENFERMEIRO`):**
+  * `GET /api/pacientes/:id/tratamentos`: Realiza consulta relacional entre `TRATAMENTO` e `MEDICAÇÃO` filtrada por `id_paciente`, retornando a lista agrupada de tratamentos e seus respectivos medicamentos (`nome`, `principio_ativo`, `concentracao`, `forma_farmaceutica`, `dosagem`, `frequencia`, `via_administracao`)[cite: 4, 5].

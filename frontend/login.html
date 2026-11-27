@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - PLADIPA Municipal</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <main class="login-page">
+        <div class="login-card">
+            <div class="login-header">
+                <h1>PLADIPA Municipal</h1>
+                <p>Plataforma Digital de Pacientes</p>
+            </div>
+
+            <form id="loginForm" novalidate>
+                <div class="form-group">
+                    <label for="email">E-mail</label>
+                    <input type="email" id="email" name="email" placeholder="seu@email.com" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="senha">Senha</label>
+                    <input type="password" id="senha" name="senha" placeholder="••••••••" required>
+                </div>
+
+                <!-- Mensagem de erro de credenciais invalidas (exibida apenas quando houver erro) -->
+                <div id="errorMessage" class="error-message" role="alert" aria-live="polite"></div>
+
+                <button type="submit" id="loginBtn" class="btn btn-primary">Entrar</button>
+            </form>
+
+            <p class="help">
+                Acesso restrito a gestores, ACS e enfermeiros autorizados.
+            </p>
+        </div>
+    </main>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>

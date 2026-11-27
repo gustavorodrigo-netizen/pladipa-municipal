@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Detalhes do Paciente - PLADIPA Municipal</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="app-page">
+    <header class="topbar">
+        <div>
+            <h1>PLADIPA Municipal</h1>
+            <p>Plataforma Digital de Pacientes</p>
+        </div>
+        <div class="user-area">
+            <span id="usuarioPerfil"></span>
+            <button type="button" id="logoutBtn" class="btn btn-secondary btn-small">Sair</button>
+        </div>
+    </header>
+
+    <main class="app-main detail-page">
+        <div class="page-header">
+            <h2 id="tituloDetalhes">Detalhes do Paciente</h2>
+            <div class="header-actions">
+                <a href="#" id="editarPacienteBtn" class="btn btn-secondary btn-auto" hidden>Editar</a>
+                <a href="/pacientes" class="btn btn-secondary btn-auto">Voltar</a>
+            </div>
+        </div>
+
+        <div id="detailError" class="error-message" role="alert" aria-live="polite"></div>
+
+        <section class="card detail-card" aria-labelledby="dadosCadastraisTitle">
+            <h3 id="dadosCadastraisTitle">Dados Cadastrais</h3>
+            <dl id="dadosPaciente" class="detail-grid"></dl>
+        </section>
+
+        <section class="card detail-card" aria-labelledby="tratamentosTitle">
+            <div class="section-header">
+                <h3 id="tratamentosTitle">Tratamentos e Medicações</h3>
+                <button type="button" id="novoTratamentoBtn" class="btn btn-primary btn-auto btn-small" hidden>+ Novo Tratamento</button>
+            </div>
+            <div id="tratamentosConteudo" class="tratamentos-conteudo">
+                <p class="empty-message">Carregando tratamentos...</p>
+            </div>
+        </section>
+    </main>
+
+    <!-- Formulários de gestão (F09): removidos do DOM para ACS/ENFERMEIRO -->
+    <div id="tratamentoModal" class="modal" hidden>
+        <div class="modal-backdrop" data-close-modal></div>
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="tratamentoModalTitle">
+            <h3 id="tratamentoModalTitle">Novo Tratamento</h3>
+            <div id="tratamentoError" class="error-message" role="alert" aria-live="polite"></div>
+            <form id="tratamentoForm" class="form-grid">
+                <div class="form-group form-group-full">
+                    <label for="tratamentoNome">Nome do tratamento</label>
+                    <input type="text" id="tratamentoNome" name="nome_tratamento" required>
+                </div>
+                <div class="form-group form-group-full">
+                    <label for="tratamentoCondicao">Condição relacionada</label>
+                    <input type="text" id="tratamentoCondicao" name="condicao_relacionada">
+                </div>
+                <div class="form-group form-group-full">
+                    <label for="tratamentoDescricao">Descrição</label>
+                    <textarea id="tratamentoDescricao" name="descricao" rows="3"></textarea>
+                </div>
+                <div class="form-group form-group-full">
+                    <label for="tratamentoOrientacoes">Orientações gerais</label>
+                    <textarea id="tratamentoOrientacoes" name="orientacoes_gerais" rows="3"></textarea>
+                </div>
+                <div class="form-group-full form-actions">
+                    <button type="submit" id="salvarTratamentoBtn" class="btn btn-primary btn-auto">Salvar Tratamento</button>
+                    <button type="button" class="btn btn-secondary btn-auto" data-close-modal>Cancelar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="medicacaoModal" class="modal" hidden>
+        <div class="modal-backdrop" data-close-modal></div>
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="medicacaoModalTitle">
+            <h3 id="medicacaoModalTitle">Adicionar Medicação</h3>
+            <div id="medicacaoError" class="error-message" role="alert" aria-live="polite"></div>
+            <form id="medicacaoForm" class="form-grid">
+                <div class="form-group form-group-full">
+                    <label for="medicacaoNome">Nome</label>
+                    <input type="text" id="medicacaoNome" name="nome" required>
+                </div>
+                <div class="form-group">
+                    <label for="medicacaoPrincipio">Princípio ativo</label>
+                    <input type="text" id="medicacaoPrincipio" name="principio_ativo">
+                </div>
+                <div class="form-group">
+                    <label for="medicacaoConcentracao">Concentração</label>
+                    <input type="text" id="medicacaoConcentracao" name="concentracao">
+                </div>
+                <div class="form-group">
+                    <label for="medicacaoForma">Forma farmacêutica</label>
+                    <input type="text" id="medicacaoForma" name="forma_farmaceutica">
+                </div>
+                <div class="form-group">
+                    <label for="medicacaoDosagem">Dosagem</label>
+                    <input type="text" id="medicacaoDosagem" name="dosagem" required>
+                </div>
+                <div class="form-group">
+                    <label for="medicacaoFrequencia">Frequência</label>
+                    <input type="text" id="medicacaoFrequencia" name="frequencia" required>
+                </div>
+                <div class="form-group form-group-full">
+                    <label for="medicacaoVia">Via de administração</label>
+                    <input type="text" id="medicacaoVia" name="via_administracao">
+                </div>
+                <div class="form-group-full form-actions">
+                    <button type="submit" id="salvarMedicacaoBtn" class="btn btn-primary btn-auto">Salvar Medicação</button>
+                    <button type="button" class="btn btn-secondary btn-auto" data-close-modal>Cancelar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="deleteModal" class="modal" hidden>
+        <div class="modal-backdrop" data-close-modal></div>
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+            <h3 id="deleteModalTitle">Confirmar exclusão</h3>
+            <p id="deleteModalMessage">Deseja realmente excluir este registro?</p>
+            <div class="form-actions">
+                <button type="button" id="confirmDeleteBtn" class="btn btn-danger btn-auto">Excluir</button>
+                <button type="button" class="btn btn-secondary btn-auto" data-close-modal>Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/paciente-detalhes.js"></script>
+</body>
+</html>
