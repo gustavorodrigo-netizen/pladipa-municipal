@@ -21,25 +21,85 @@
         </div>
     </header>
 
-    <main class="app-main detail-page">
-        <div class="page-header">
-            <h2 id="tituloDetalhes">Detalhes do Paciente</h2>
-            <div class="header-actions">
+    <main class="app-main detail-page prontuario-page">
+        <section class="card prontuario-header" aria-labelledby="prontuarioNome">
+            <div class="prontuario-header-main">
+                <p class="prontuario-kicker">Prontuário do Paciente</p>
+                <h2 id="prontuarioNome" class="prontuario-nome">Carregando...</h2>
+                <div class="prontuario-badges">
+                    <span id="badgeIdade" class="pill-badge pill-sage">Idade: —</span>
+                    <span id="badgeSexo" class="pill-badge pill-sage">Sexo: —</span>
+                    <span id="badgeMicroarea" class="pill-badge pill-neutral">Microárea: —</span>
+                </div>
+                <div class="prontuario-meta">
+                    <div class="meta-item">
+                        <span class="meta-label">CPF</span>
+                        <div class="meta-value-row">
+                            <span id="metaCpf" class="meta-value num-cell">—</span>
+                            <button type="button" id="copiarCpfBtn" class="btn btn-small btn-secondary btn-auto btn-copy-inline" disabled>
+                                <span class="btn-copy-text">Copiar</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="meta-item">
+                        <span class="meta-label">Cartão SUS</span>
+                        <div class="meta-value-row">
+                            <span id="metaSus" class="meta-value num-cell">Não informado</span>
+                            <button type="button" id="copiarSusBtn" class="btn btn-small btn-secondary btn-auto btn-copy-inline" disabled>
+                                <span class="btn-copy-text">Copiar</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="prontuario-header-actions no-print">
                 <a href="#" id="editarPacienteBtn" class="btn btn-secondary btn-auto" hidden>Editar</a>
+                <button type="button" id="imprimirProntuarioBtn" class="btn btn-secondary btn-auto">Imprimir Prontuário</button>
                 <a href="/pacientes" class="btn btn-secondary btn-auto">Voltar</a>
             </div>
-        </div>
+        </section>
 
         <div id="detailError" class="error-message" role="alert" aria-live="polite"></div>
 
-        <section class="card detail-card" aria-labelledby="dadosCadastraisTitle">
-            <h3 id="dadosCadastraisTitle">Dados Cadastrais</h3>
-            <dl id="dadosPaciente" class="detail-grid"></dl>
-        </section>
+        <div class="prontuario-grid">
+            <div class="prontuario-col-esq">
+                <section class="card detail-card" aria-labelledby="dadosPessoaisTitle">
+                    <h3 id="dadosPessoaisTitle">Dados Pessoais e Contato</h3>
+                    <dl id="dadosPaciente" class="detail-list"></dl>
+                </section>
+            </div>
+            <div class="prontuario-col-dir">
+                <section class="card detail-card" aria-labelledby="fatoresTitle">
+                    <h3 id="fatoresTitle">Fatores de Risco</h3>
+                    <div id="fatoresRiscoConteudo" class="risco-pills"><span class="pill-badge pill-neutral">Nenhum informado</span></div>
+                </section>
 
-        <section class="card detail-card" aria-labelledby="tratamentosTitle">
+                <section class="card detail-card" aria-labelledby="medicacoesUsoTitle">
+                    <div class="section-header">
+                        <h3 id="medicacoesUsoTitle">Medicações em Uso</h3>
+                        <button type="button" id="copiarListaMedBtn" class="btn btn-small btn-secondary btn-auto btn-copy no-print" disabled>
+                            <svg class="icon-copy" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                            <svg class="icon-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                            <span class="btn-copy-text">Copiar lista</span>
+                        </button>
+                    </div>
+                    <div id="medicacoesUsoConteudo" class="medicacoes-uso-conteudo">
+                        <p class="empty-message">Carregando medicações...</p>
+                    </div>
+                </section>
+
+                <section class="card detail-card" aria-labelledby="historicoTitle">
+                    <h3 id="historicoTitle">Histórico e Observações</h3>
+                    <div id="historicoConteudo" class="historico-conteudo">
+                        <p class="empty-message">Carregando histórico...</p>
+                    </div>
+                </section>
+            </div>
+        </div>
+
+        <section class="card detail-card no-print" aria-labelledby="tratamentosTitle">
             <div class="section-header">
-                <h3 id="tratamentosTitle">Tratamentos e Medicações</h3>
+                <h3 id="tratamentosTitle">Tratamentos e Medicações (Gestão)</h3>
                 <button type="button" id="novoTratamentoBtn" class="btn btn-primary btn-auto btn-small" hidden>+ Novo Tratamento</button>
             </div>
             <div id="tratamentosConteudo" class="tratamentos-conteudo">

@@ -11,10 +11,22 @@
     const perfilEl = document.getElementById("usuarioPerfil");
     const logoutBtn = document.getElementById("logoutBtn");
     const editarBtn = document.getElementById("editarPacienteBtn");
-    const titulo = document.getElementById("tituloDetalhes");
+    const prontuarioNome = document.getElementById("prontuarioNome");
     const errorEl = document.getElementById("detailError");
     const dadosEl = document.getElementById("dadosPaciente");
     const tratamentosEl = document.getElementById("tratamentosConteudo");
+    const badgeIdade = document.getElementById("badgeIdade");
+    const badgeSexo = document.getElementById("badgeSexo");
+    const badgeMicroarea = document.getElementById("badgeMicroarea");
+    const metaCpf = document.getElementById("metaCpf");
+    const metaSus = document.getElementById("metaSus");
+    const copiarCpfBtn = document.getElementById("copiarCpfBtn");
+    const copiarSusBtn = document.getElementById("copiarSusBtn");
+    const imprimirProntuarioBtn = document.getElementById("imprimirProntuarioBtn");
+    const fatoresRiscoConteudo = document.getElementById("fatoresRiscoConteudo");
+    const medicacoesUsoConteudo = document.getElementById("medicacoesUsoConteudo");
+    const historicoConteudo = document.getElementById("historicoConteudo");
+    const copiarListaMedBtn = document.getElementById("copiarListaMedBtn");
 
     // F09: controles de escrita, presentes no DOM apenas para GESTOR.
     const novoTratamentoBtn = document.getElementById("novoTratamentoBtn");
@@ -35,6 +47,9 @@
     let medicacaoEmEdicao = null;
     let idTratamentoParaMedicacao = null;
     let itemParaExcluir = null;
+    let pacienteAtual = null;
+    let tratamentosAtuais = [];
+    let medicacoesTextoCopia = "";
 
     const camposFormTratamento = [
         "nome_tratamento", "condicao_relacionada", "descricao", "orientacoes_gerais",
@@ -44,15 +59,12 @@
         "dosagem", "frequencia", "via_administracao",
     ];
 
-    const campos = [
-        ["nome", "Nome"],
-        ["cpf", "CPF"],
+    const camposPessoais = [
         ["data_nascimento", "Data de Nascimento"],
-        ["sexo", "Sexo"],
         ["telefone", "Telefone"],
         ["endereco", "Endereço"],
-        ["fatores_risco", "Fatores de Risco"],
         ["ultima_visita", "Última Visita"],
+        ["microarea", "Microárea"],
     ];
 
     const sexos = { M: "Masculino", F: "Feminino", O: "Outro" };
@@ -88,30 +100,114 @@
 
     function formatarData(valor) {
         if (!valor) return "—";
-        const partes = valor.split("-");
+        const partes = String(valor).split("-");
         return partes.length === 3 ? partes[2] + "/" + partes[1] + "/" + partes[0] : valor;
     }
+    function formatarCpf(cpf) {
+        const d = String(cpf || "").replace(/\D/g, "");
+        return d.length === 11 ? d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4") : (cpf || "—");
+    }
+    function formatarTelefone(tel) {
+        const d = String(tel || "").replace(/\D/g, "");
+        if (d.length === 11) return d.replace(/(\d{2})(\d{5})(\d{4})/, "($1) $2-$3");
+        if (d.length === 10) return d.replace(/(\d{2})(\d{4})(\d{4})/, "($1) $2-$3");
+        return tel || "—";
+    }
+    function telefoneHref(tel) {
+        const d = String(tel || "").replace(/\D/g, "");
+        if (!d) return "";
+        if (d.length >= 10 && d.length <= 11) return "https://wa.me/55" + d;
+        return "tel:+" + d;
+    }
+    function obterIdade(dataNascimento) {
+        if (!dataNascimento) return null;
+        const p = String(dataNascimento).split("-");
+        if (p.length !== 3) return null;
+        const a = parseInt(p[0],10), m = parseInt(p[1],10)-1, d = parseInt(p[2],10);
+        if ([a,m,d].some(Number.isNaN)) return null;
+        const hoje = new Date();
+        let idade = hoje.getFullYear() - a;
+        if (hoje.getMonth() < m || (hoje.getMonth() === m && hoje.getDate() < d)) idade--;
+        return idade < 0 ? null : idade;
+    }
+    function formatarIdade(dataNascimento) {
+        const i = obterIdade(dataNascimento);
+        return i === null ? "—" : (i === 1 ? "1 ano" : i + " anos");
+    }
 
-    function formatarValor(campo, valor) {
-        if (valor === null || valor === undefined || valor === "") return "—";
-        if (campo === "data_nascimento" || campo === "ultima_visita") return formatarData(valor);
-        if (campo === "sexo") return sexos[valor] || valor;
-        return valor;
+    function copiarTexto(texto, btn) {
+        if (!texto || !btn) return;
+        const span = btn.querySelector(".btn-copy-text");
+        const original = span ? span.textContent : "Copiar";
+        navigator.clipboard.writeText(texto).then(() => {
+            btn.classList.add("copied");
+            if (span) span.textContent = "Copiado!";
+            btn.disabled = true;
+            setTimeout(() => { btn.classList.remove("copied"); if (span) span.textContent = original; btn.disabled = false; }, 2000);
+        }).catch(() => {
+            if (span) { span.textContent = "Falha"; setTimeout(() => { span.textContent = original; }, 2000); }
+        });
     }
 
     function renderizar(paciente) {
+        pacienteAtual = paciente;
         dadosEl.innerHTML = "";
-        titulo.textContent = paciente.nome;
+        prontuarioNome.textContent = paciente.nome || "Paciente";
+        badgeIdade.textContent = "Idade: " + formatarIdade(paciente.data_nascimento);
+        badgeSexo.textContent = "Sexo: " + (sexos[paciente.sexo] || "Não informado");
+        badgeMicroarea.textContent = "Microárea: " + (paciente.microarea || "Não informada");
+        badgeMicroarea.className = "pill-badge " + (paciente.microarea ? "pill-sage" : "pill-neutral");
 
-        campos.forEach(([campo, rotulo]) => {
+        metaCpf.textContent = formatarCpf(paciente.cpf);
+        copiarCpfBtn.disabled = !paciente.cpf;
+        copiarCpfBtn.onclick = () => copiarTexto(String(paciente.cpf || "").replace(/\D/g, ""), copiarCpfBtn);
+
+        const sus = paciente.cartao_sus || paciente.cns || "";
+        metaSus.textContent = sus || "Não informado";
+        copiarSusBtn.disabled = !sus;
+        copiarSusBtn.onclick = () => copiarTexto(String(sus), copiarSusBtn);
+
+        camposPessoais.forEach(([campo, rotulo]) => {
             const dt = document.createElement("dt");
             dt.textContent = rotulo;
             const dd = document.createElement("dd");
-            dd.textContent = formatarValor(campo, paciente[campo]);
-            if (campo === "fatores_risco") dd.classList.add("texto-longo");
+            if (campo === "telefone" && paciente.telefone) {
+                const a = document.createElement("a");
+                a.href = telefoneHref(paciente.telefone);
+                a.className = "telefone-link num-cell";
+                a.target = "_blank";
+                a.rel = "noopener noreferrer";
+                a.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 3.69 12.8a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 2.6 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L6.91 9.91a16 16 0 0 0 7.18 7.18l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg><span>' + formatarTelefone(paciente.telefone) + '</span>';
+                dd.appendChild(a);
+            } else if (campo === "data_nascimento") {
+                dd.textContent = formatarData(paciente[campo]);
+                dd.classList.add("num-cell");
+            } else if (campo === "ultima_visita") {
+                dd.textContent = formatarData(paciente[campo]);
+                dd.classList.add("num-cell");
+            } else {
+                dd.textContent = valorTexto(paciente[campo]);
+            }
             dadosEl.appendChild(dt);
             dadosEl.appendChild(dd);
         });
+
+        // fatores de risco
+        fatoresRiscoConteudo.innerHTML = "";
+        const riscos = String(paciente.fatores_risco || "").split(",").map(s => s.trim()).filter(Boolean);
+        if (riscos.length) {
+            riscos.forEach(r => {
+                const pill = document.createElement("span");
+                pill.className = "pill-badge pill-cream";
+                pill.textContent = r;
+                fatoresRiscoConteudo.appendChild(pill);
+            });
+        } else {
+            const pill = document.createElement("span");
+            pill.className = "pill-badge pill-neutral";
+            pill.textContent = "Nenhum informado";
+            fatoresRiscoConteudo.appendChild(pill);
+        }
     }
 
     function valorTexto(valor) {
@@ -288,18 +384,83 @@
         renderizar(await response.json());
     }
 
+    function renderizarMedicacoesUso(tratamentos) {
+        medicacoesUsoConteudo.innerHTML = "";
+        const itens = [];
+        tratamentos.forEach(t => {
+            (t.medicacoes || []).forEach(m => {
+                itens.push({ t: t.nome_tratamento || "Tratamento", m });
+            });
+        });
+        if (!itens.length) {
+            medicacoesUsoConteudo.appendChild(mensagemVazia("Nenhuma medicação em uso registrada."));
+            medicacoesTextoCopia = "";
+            if (copiarListaMedBtn) copiarListaMedBtn.disabled = true;
+            return;
+        }
+        const ul = document.createElement("ul");
+        ul.className = "med-uso-list";
+        const linhas = ["Medicações em uso - " + (pacienteAtual ? pacienteAtual.nome : "Paciente"), ""];
+        itens.forEach(({t, m}) => {
+            const li = document.createElement("li");
+            li.className = "med-uso-item";
+            const nome = criarElemento("strong", "med-uso-nome", valorTexto(m.nome));
+            const meta = [];
+            if (m.dosagem) meta.push(m.dosagem);
+            if (m.frequencia) meta.push(m.frequencia);
+            if (m.via_administracao) meta.push(m.via_administracao);
+            const det = criarElemento("span", "med-uso-det num-cell", meta.join(" · ") || "Posologia não informada");
+            const obs = m.observacoes ? criarElemento("span", "med-uso-obs", "Obs.: " + m.observacoes) : null;
+            li.appendChild(nome);
+            li.appendChild(det);
+            if (obs) li.appendChild(obs);
+            ul.appendChild(li);
+            let linha = "- " + (m.nome || "") + (meta.length ? " (" + meta.join(", ") + ")" : "");
+            if (m.observacoes) linha += " - Obs.: " + m.observacoes;
+            linhas.push(linha);
+        });
+        medicacoesUsoConteudo.appendChild(ul);
+        medicacoesTextoCopia = linhas.join("\n");
+        if (copiarListaMedBtn) copiarListaMedBtn.disabled = false;
+    }
+
+    function renderizarHistorico(tratamentos) {
+        historicoConteudo.innerHTML = "";
+        if (!tratamentos.length) {
+            historicoConteudo.appendChild(mensagemVazia("Nenhum histórico clínico registrado."));
+            return;
+        }
+        const ul = document.createElement("ul");
+        ul.className = "historico-list";
+        tratamentos.forEach(t => {
+            const li = document.createElement("li");
+            li.className = "historico-item";
+            li.appendChild(criarElemento("strong", "historico-titulo", valorTexto(t.nome_tratamento)));
+            const partes = [];
+            if (t.condicao_relacionada) partes.push("Condição: " + t.condicao_relacionada);
+            if (t.descricao) partes.push(t.descricao);
+            if (t.orientacoes_gerais) partes.push("Orientações: " + t.orientacoes_gerais);
+            li.appendChild(criarElemento("p", "historico-desc", partes.join(" | ") || "Sem observações registradas."));
+            ul.appendChild(li);
+        });
+        historicoConteudo.appendChild(ul);
+    }
+
     async function carregarTratamentos() {
         const response = await api("/api/pacientes/" + idPaciente + "/tratamentos");
         if (!response.ok) {
+            tratamentosAtuais = [];
             tratamentosEl.innerHTML = "";
-            tratamentosEl.appendChild(
-                mensagemVazia("Não foi possível carregar tratamentos e medicações.")
-            );
+            tratamentosEl.appendChild(mensagemVazia("Não foi possível carregar tratamentos e medicações."));
+            renderizarMedicacoesUso([]);
+            renderizarHistorico([]);
             return;
         }
         const dados = await response.json();
-        const tratamentos = Array.isArray(dados) ? dados : (dados.tratamentos || []);
-        renderizarTratamentos(tratamentos);
+        tratamentosAtuais = Array.isArray(dados) ? dados : (dados.tratamentos || []);
+        renderizarTratamentos(tratamentosAtuais);
+        renderizarMedicacoesUso(tratamentosAtuais);
+        renderizarHistorico(tratamentosAtuais);
     }
 
     // --- F09: formulários e confirmação de exclusão (apenas GESTOR) ---
@@ -395,9 +556,16 @@
         });
     });
 
-    novoTratamentoBtn.addEventListener("click", () => abrirModalTratamento());
+    if (imprimirProntuarioBtn) {
+        imprimirProntuarioBtn.addEventListener("click", () => window.print());
+    }
+    if (copiarListaMedBtn) {
+        copiarListaMedBtn.addEventListener("click", () => copiarTexto(medicacoesTextoCopia, copiarListaMedBtn));
+    }
 
-    confirmDeleteBtn.addEventListener("click", async () => {
+    if (novoTratamentoBtn) novoTratamentoBtn.addEventListener("click", () => abrirModalTratamento());
+
+    if (confirmDeleteBtn) confirmDeleteBtn.addEventListener("click", async () => {
         if (!itemParaExcluir) return;
         const alvo = itemParaExcluir;
         confirmDeleteBtn.disabled = true;
