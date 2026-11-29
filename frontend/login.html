@@ -4,37 +4,60 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login - PLADIPA Municipal</title>
-    <link rel="stylesheet" href="/static/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css?v=salvia_creme_v8">
 </head>
-<body>
-    <main class="login-page">
-        <div class="login-card">
-            <div class="login-header">
-                <h1>PLADIPA Municipal</h1>
-                <p>Plataforma Digital de Pacientes</p>
+<body class="login-body">
+    <main class="login-split">
+        <section class="login-hero" aria-label="Apresentação institucional">
+            <div class="login-hero-badge">Atenção Primária à Saúde</div>
+            <div class="login-hero-brand">
+                <span class="brand-mark-lg" aria-hidden="true">&#10010;</span>
+                <div>
+                    <h1>PLADIPA <span>Municipal</span></h1>
+                    <p class="hero-tagline">Plataforma Digital de Pacientes e Vigilância Clínica</p>
+                </div>
             </div>
-
-            <form id="loginForm" novalidate>
-                <div class="form-group">
-                    <label for="email">E-mail</label>
-                    <input type="email" id="email" name="email" placeholder="seu@email.com" required>
-                </div>
-
-                <div class="form-group">
-                    <label for="senha">Senha</label>
-                    <input type="password" id="senha" name="senha" placeholder="••••••••" required>
-                </div>
-
-                <!-- Mensagem de erro de credenciais invalidas (exibida apenas quando houver erro) -->
-                <div id="errorMessage" class="error-message" role="alert" aria-live="polite"></div>
-
-                <button type="submit" id="loginBtn" class="btn btn-primary">Entrar</button>
-            </form>
-
-            <p class="help">
-                Acesso restrito a gestores, ACS e enfermeiros autorizados.
+            <p class="hero-desc">
+                Gestão territorial por microáreas, monitoramento longitudinal de condições crônicas e prontuário clínico unificado para equipes da Atenção Básica.
             </p>
-        </div>
+            <ul class="hero-highlights">
+                <li><strong>Território &amp; Microáreas:</strong> acompanhamento vinculado por equipe e agente comunitário.</li>
+                <li><strong>Protocolos Clínicos:</strong> seguimento estruturado de Hipertensão, Diabetes e fatores de risco.</li>
+                <li><strong>Indicadores em Tempo Real:</strong> painel epidemiológico e farmacológico integrado.</li>
+            </ul>
+        </section>
+
+        <section class="login-panel">
+            <div class="login-card">
+                <div class="login-header">
+                    <h2>Acesso ao Sistema</h2>
+                    <p>Entre com suas credenciais institucionais</p>
+                </div>
+
+                <form id="loginForm" novalidate>
+                    <div class="form-group">
+                        <label for="email">E-mail institucional</label>
+                        <input type="email" id="email" name="email" placeholder="seu@email.com" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="senha">Senha</label>
+                        <input type="password" id="senha" name="senha" placeholder="••••••••" required>
+                    </div>
+
+                    <div id="errorMessage" class="error-message" role="alert" aria-live="polite"></div>
+
+                    <button type="submit" id="loginBtn" class="btn btn-primary">Entrar no Painel</button>
+                </form>
+
+                <p class="help">
+                    Acesso restrito a gestores, ACS e enfermeiros autorizados.
+                </p>
+            </div>
+        </section>
     </main>
 
     <script src="/static/app.js"></script>

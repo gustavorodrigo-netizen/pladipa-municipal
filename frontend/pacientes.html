@@ -4,7 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Painel - PLADIPA Municipal</title>
-    <link rel="stylesheet" href="/static/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css?v=salvia_creme_v8">
 </head>
 <body class="app-page dashboard-page">
     <aside class="sidebar">
@@ -18,14 +21,17 @@
 
         <p class="sidebar-label">Navegação</p>
         <nav class="sidebar-nav" aria-label="Navegação principal">
-            <a class="nav-item active" href="/pacientes" aria-current="page">
-                <span class="nav-ico" aria-hidden="true">&#9638;</span> Painel
+            <a class="nav-item active" href="#dashboard-resumo" data-nav-target="dashboard-resumo" aria-current="page">
+                <span class="nav-ico" aria-hidden="true">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+                </span>
+                <span>Painel</span>
             </a>
-            <a class="nav-item" href="/pacientes#pacientesLista">
-                <span class="nav-ico" aria-hidden="true">&#9776;</span> Pacientes
-            </a>
-            <a class="nav-item" href="/pacientes#resumoGraficos">
-                <span class="nav-ico" aria-hidden="true">&#9675;</span> Indicadores
+            <a class="nav-item" href="#pacientesLista" data-nav-target="pacientesLista">
+                <span class="nav-ico" aria-hidden="true">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                </span>
+                <span>Pacientes</span>
             </a>
         </nav>
 
@@ -44,12 +50,6 @@
 
     <div class="app-shell">
         <header class="topbar dashboard-topbar">
-            <div class="topbar-search">
-                <span class="search-ico" aria-hidden="true">&#9906;</span>
-                <label class="sr-only" for="buscaInput">Buscar paciente por nome ou CPF</label>
-                <input type="search" id="buscaInput" form="filtrosForm"
-                       placeholder="Buscar paciente por nome ou CPF..." autocomplete="off">
-            </div>
             <span class="topbar-context">Plataforma Digital de Pacientes</span>
         </header>
 
@@ -62,7 +62,6 @@
                 <a href="/pacientes/novo" id="novoPacienteBtn" class="btn btn-primary btn-auto">+ Novo Paciente</a>
             </div>
 
-            <!-- Resumo gerencial: 4 KPIs, graficos e listagens inferiores -->
             <section id="dashboard-resumo" class="dashboard-resumo" aria-labelledby="resumoTitulo">
                 <div class="section-header">
                     <h3 id="resumoTitulo">Resumo geral</h3>
@@ -120,8 +119,13 @@
                             <p id="graficoCondicaoVazio" class="empty-message" hidden>Sem dados para exibir.</p>
                         </div>
                     </div>
-                    <div class="card grafico-card">
-                        <h4>Medicações por forma farmacêutica</h4>
+                    <div class="card grafico-card" id="cardGraficoMedicacoes">
+                        <div class="grafico-card-head">
+                            <h4>Medicações utilizadas</h4>
+                            <button type="button" id="abrirMedicacoesModalBtn" class="btn btn-small btn-secondary btn-auto">
+                                Ver mais
+                            </button>
+                        </div>
                         <div class="grafico-canvas">
                             <canvas id="graficoForma"></canvas>
                             <p id="graficoFormaVazio" class="empty-message" hidden>Sem dados para exibir.</p>
@@ -129,14 +133,6 @@
                     </div>
                 </div>
 
-                <div class="painel-inferior">
-                    <section class="card condicoes-card" aria-labelledby="condicoesTitulo">
-                        <h4 id="condicoesTitulo">Condições clínicas</h4>
-                        <ul id="condicoesLista" class="condicoes-lista">
-                            <li class="empty-message">Carregando&hellip;</li>
-                        </ul>
-                    </section>
-                </div>
             </section>
 
             <div id="listError" class="error-message" role="alert" aria-live="polite"></div>
@@ -146,8 +142,11 @@
                     <h3 id="pacientesTitulo">Pacientes</h3>
                 </div>
 
-                <!-- Busca e filtros combináveis (F05, F07); a busca rapida fica no header -->
-                <form id="filtrosForm" class="card filtros-card" role="search">
+                <form id="filtrosForm" data-secao="filtros" class="card filtros-card" role="search">
+                    <div class="filtros-card-header">
+                        <h3>Filtros de Pacientes</h3>
+                        <p>Refine os registros por unidade, condição, medicação ou perfil</p>
+                    </div>
                     <div class="filtros-grid">
                         <div class="form-group">
                             <label for="sexoFiltro">Sexo</label>
@@ -156,6 +155,40 @@
                                 <option value="F">Feminino</option>
                                 <option value="M">Masculino</option>
                                 <option value="O">Outro</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="faixaEtariaFiltro">Faixa etária</label>
+                            <select id="faixaEtariaFiltro" name="faixa_etaria">
+                                <option value="">Todas</option>
+                                <option value="0-17">0 a 17 anos</option>
+                                <option value="18-39">18 a 39 anos</option>
+                                <option value="40-59">40 a 59 anos</option>
+                                <option value="60+">60 anos ou mais</option>
+                            </select>
+                        </div>
+                        <div class="form-group" id="microareaFiltroGroup" hidden>
+                            <label for="microareaFiltro">Microárea</label>
+                            <select id="microareaFiltro" name="microarea">
+                                <option value="">Todas</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="tratamentoFiltro">Tratamento</label>
+                            <select id="tratamentoFiltro" name="tratamento">
+                                <option value="">Todos</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="medicacaoFiltro">Medicação</label>
+                            <select id="medicacaoFiltro" name="medicacao">
+                                <option value="">Todas</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="fatorRiscoFiltro">Fator de risco</label>
+                            <select id="fatorRiscoFiltro" name="fator_risco">
+                                <option value="">Todos</option>
                             </select>
                         </div>
                         <div class="form-group">
@@ -174,15 +207,43 @@
                 </form>
 
                 <div class="card table-card">
+                    <div class="table-toolbar">
+                        <div class="table-toolbar-info">
+                            <h3>Registros de Pacientes</h3>
+                            <p>Busque rapidamente por nome ou CPF</p>
+                        </div>
+                        <div class="table-toolbar-controls">
+                            <div class="table-search-box">
+                                <svg class="table-search-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="11" cy="11" r="8"></circle>
+                                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                                </svg>
+                                <label class="sr-only" for="buscaInput">Buscar paciente por nome ou CPF</label>
+                                <input type="search" id="buscaInput" form="filtrosForm"
+                                       placeholder="Buscar paciente por nome ou CPF..." autocomplete="off">
+                            </div>
+                            <button type="button" id="exportarCsvBtn" class="btn btn-secondary btn-auto btn-compact">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                                Exportar CSV
+                            </button>
+                        </div>
+                    </div>
                     <table class="pacientes-table">
                         <thead>
                             <tr>
-                                <th>Nome</th>
+                                <th class="th-sortable" data-sort="nome" aria-sort="none">
+                                    <button type="button" class="th-sort-btn">Nome <span class="sort-indicator" aria-hidden="true">↕</span></button>
+                                </th>
                                 <th>CPF</th>
                                 <th>Microárea</th>
-                                <th>Data de Nascimento</th>
+                                <th class="th-sortable" data-sort="idade" aria-sort="none">
+                                    <button type="button" class="th-sort-btn">Idade <span class="sort-indicator" aria-hidden="true">↕</span></button>
+                                </th>
+                                <th>Fatores de Risco</th>
                                 <th>Telefone</th>
-                                <th>Última Visita</th>
+                                <th class="th-sortable" data-sort="ultima_visita" aria-sort="none">
+                                    <button type="button" class="th-sort-btn">Última Visita <span class="sort-indicator" aria-hidden="true">↕</span></button>
+                                </th>
                                 <th>Ações</th>
                             </tr>
                         </thead>
@@ -191,16 +252,45 @@
                     <p id="emptyMessage" class="empty-message" hidden>Nenhum paciente cadastrado.</p>
                 </div>
 
-                <nav class="pagination" aria-label="Paginação de pacientes">
-                    <button type="button" id="paginaAnterior" class="btn btn-secondary btn-auto">← Anterior</button>
-                    <span id="paginaInfo" aria-live="polite">Página 1 de 1</span>
-                    <button type="button" id="paginaProxima" class="btn btn-secondary btn-auto">Próxima →</button>
-                </nav>
+                <div class="table-footer" aria-label="Paginação e contagem de pacientes">
+                    <p id="contadorPacientes" class="contador-pacientes" aria-live="polite">Mostrando 0–0 de 0 pacientes</p>
+                    <div class="table-footer-controls">
+                        <label class="page-size-label" for="pageSizeSelect">Itens por página
+                            <select id="pageSizeSelect" class="page-size-select">
+                                <option value="10">10</option>
+                                <option value="25">25</option>
+                                <option value="50">50</option>
+                            </select>
+                        </label>
+                        <nav class="pagination" aria-label="Paginação de pacientes">
+                            <button type="button" id="paginaAnterior" class="btn btn-secondary btn-auto">← Anterior</button>
+                            <span id="paginaInfo" aria-live="polite">Página 1 de 1</span>
+                            <button type="button" id="paginaProxima" class="btn btn-secondary btn-auto">Próxima →</button>
+                        </nav>
+                    </div>
+                </div>
             </section>
         </main>
     </div>
 
-    <!-- Modal de confirmação de exclusão (F04) -->
+    <!-- Janela lateral pequena de detalhes das medicações -->
+    <aside id="medicacoesModal" class="medicacoes-modal" role="dialog" aria-labelledby="medicacoesModalTitle" hidden>
+        <div class="medicacoes-modal-head">
+            <h4 id="medicacoesModalTitle">Medicações utilizadas</h4>
+            <div class="medicacoes-modal-actions">
+                <button type="button" id="copiarMedicacoesBtn" class="btn btn-small btn-secondary btn-auto btn-copy" aria-label="Copiar lista de medicações">
+                    <svg class="icon-copy" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                    <svg class="icon-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                    <span class="btn-copy-text">Copiar lista</span>
+                </button>
+                <button type="button" class="btn btn-small btn-secondary btn-auto medicacoes-modal-close" aria-label="Fechar janela" data-close-modal>&times;</button>
+            </div>
+        </div>
+        <p id="medicacoesModalResumo" class="page-subtitle medicacoes-modal-resumo">Carregando dados...</p>
+        <ul id="medicacoesDetalhesLista" class="condicoes-lista medicacoes-detalhes-lista"></ul>
+    </aside>
+
+    <!-- Popup de confirmação de exclusão -->
     <div id="deleteModal" class="modal" hidden>
         <div class="modal-backdrop" data-close-modal></div>
         <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
@@ -213,8 +303,7 @@
         </div>
     </div>
 
-    <!-- Chart.js via CDN (somente leitura, usado nos gráficos do resumo) -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-    <script src="/static/pacientes.js"></script>
+    <script src="/static/pacientes.js?v=salvia_creme_v8"></script>
 </body>
 </html>

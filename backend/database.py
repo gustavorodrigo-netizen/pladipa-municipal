@@ -1,15 +1,10 @@
-"""Database layer for PLADIPA Municipal - F01 Autenticacao.
-
-Initializes the relational schema from docs/database-schema.sql, seeds the
-initial profiles (GESTOR, ACS, ENFERMEIRO) and, on startup, loads idempotent
-example data (usuarios, pacientes por microarea, tratamentos e medicacoes).
-"""
+"""Database layer for PLADIPA Municipal."""
 import sqlite3
 import os
+from datetime import date
 
 import bcrypt
 
-# Resolve the project root (parent of backend/)
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_PATH = os.path.join(PROJECT_ROOT, "pladipa.db")
 
@@ -51,7 +46,6 @@ CREATE TABLE IF NOT EXISTS PACIENTE (
 );
 
 CREATE INDEX IF NOT EXISTS idx_paciente_nome ON PACIENTE(nome);
--- Busca textual (F05): permite LIKE por prefixo case-insensitive usando índice.
 CREATE INDEX IF NOT EXISTS idx_paciente_nome_busca ON PACIENTE(nome COLLATE NOCASE);
 CREATE INDEX IF NOT EXISTS idx_paciente_cpf ON PACIENTE(cpf);
 CREATE INDEX IF NOT EXISTS idx_paciente_sexo ON PACIENTE(sexo);
@@ -94,7 +88,6 @@ SEED_PERFIS = [
 
 SENHA_SEED = "Senha@123"
 
-# nome, email, perfil, microarea vinculada (None para GESTOR/ENFERMEIRO)
 SEED_USUARIOS = [
     ("Gestor das Informações", "gestor@pladipa.gov.br", "GESTOR", None),
     ("Enfermeira Municipal", "enfermeiro@pladipa.gov.br", "ENFERMEIRO", None),
@@ -106,7 +99,6 @@ SEED_USUARIOS = [
 def _paciente_exemplo(nome, cpf, nascimento, sexo, microarea, condicao,
                       medicacoes, telefone=None, endereco=None, fatores=None,
                       visita="2026-11-10"):
-    """Monta um registro de exemplo com um tratamento e suas medicações."""
     return {
         "nome": nome,
         "cpf": cpf,
@@ -123,7 +115,6 @@ def _paciente_exemplo(nome, cpf, nascimento, sexo, microarea, condicao,
     }
 
 
-# Pelo menos 8 pacientes distribuidos entre tres microareas (spec F07).
 SEED_PACIENTES = [
     _paciente_exemplo(
         "Ana Paula Souza", "39053344705", "1982-03-14", "F", "Microárea 01",
@@ -179,23 +170,15 @@ SEED_PACIENTES = [
 def get_connection():
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
-    # Necessario para aplicar os ON DELETE CASCADE definidos no schema.
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
 
 
 def init_db(seed_exemplo=True):
-    """Cria tabelas, aplica migracoes seguras e semeia perfis/dados de exemplo.
-
-    `seed_exemplo=False` permite que testes isolados montem seu proprio
-    conjunto de dados sem receber os registros de demonstracao.
-    """
     conn = get_connection()
     try:
         conn.executescript(SCHEMA_SQL)
 
-        # Migracao para bancos ja existentes: preserva registros e apenas
-        # acrescenta as colunas necessarias ao RBAC territorial.
         colunas_usuario = {
             linha["name"] for linha in conn.execute("PRAGMA table_info(USUARIO)")
         }
@@ -226,12 +209,6 @@ def init_db(seed_exemplo=True):
 
 
 def seed_dados_exemplo():
-    """Carga inicial idempotente de usuarios, pacientes, tratamentos e medicacoes.
-
-    As chaves naturais (email do usuario, CPF do paciente, nome do tratamento
-    por paciente e nome da medicacao por tratamento) garantem que outra
-    inicializacao nao duplique registros.
-    """
     conn = get_connection()
     try:
         senha_hash = bcrypt.hashpw(
@@ -349,7 +326,6 @@ def get_perfil_by_tipo(tipo_perfil):
 
 
 def get_usuario_by_email(email):
-    """Return a USUARIO row joined with its PERFIL, or None."""
     conn = get_connection()
     try:
         cur = conn.execute(
@@ -384,7 +360,6 @@ def create_usuario(nome, email, senha_hash, id_perfil, microarea=None):
 
 
 def get_paciente_by_cpf(cpf):
-    """Retorna o paciente pelo CPF, ou None se não existir."""
     conn = get_connection()
     try:
         cur = conn.execute(
@@ -398,7 +373,6 @@ def get_paciente_by_cpf(cpf):
 
 def create_paciente(nome, cpf, data_nascimento, sexo, telefone, endereco,
                     fatores_risco, ultima_visita, id_usuario, microarea=None):
-    """Insere um novo paciente e retorna o id_paciente gerado."""
     conn = get_connection()
     try:
         cur = conn.execute(
@@ -418,7 +392,6 @@ def create_paciente(nome, cpf, data_nascimento, sexo, telefone, endereco,
 
 
 def get_paciente_by_id(id_paciente):
-    """Retorna um paciente pelo id, ou None se não existir."""
     conn = get_connection()
     try:
         cur = conn.execute(
@@ -430,54 +403,188 @@ def get_paciente_by_id(id_paciente):
         conn.close()
 
 
+def _subtrair_anos(data_ref, anos):
+    try:
+        return data_ref.replace(year=data_ref.year - anos)
+    except ValueError:
+        return data_ref.replace(month=2, day=28, year=data_ref.year - anos)
+
+
+def _escapar_like(texto):
+    return (
+        texto.replace("\\", "\\\\")
+        .replace("%", "\\%")
+        .replace("_", "\\_")
+    )
+
+
+def get_filtros_opcoes(microarea=None):
+    """Retorna listas distintas para popular os seletores de filtro."""
+    parametros = [microarea] if microarea is not None else []
+    where_pac = "WHERE COALESCE(p.microarea, '') = ?" if microarea is not None else ""
+
+    conn = get_connection()
+    try:
+        microareas = [
+            row[0] for row in conn.execute(
+                """
+                SELECT DISTINCT TRIM(microarea) AS val
+                FROM PACIENTE
+                WHERE microarea IS NOT NULL AND TRIM(microarea) != ''
+                ORDER BY val COLLATE NOCASE
+                """
+            ).fetchall()
+        ]
+
+        tratamentos = [
+            row[0] for row in conn.execute(
+                f"""
+                SELECT DISTINCT TRIM(t.nome_tratamento) AS val
+                FROM TRATAMENTO t
+                JOIN PACIENTE p ON p.id_paciente = t.id_paciente
+                {where_pac}
+                {"AND" if where_pac else "WHERE"} t.nome_tratamento IS NOT NULL AND TRIM(t.nome_tratamento) != ''
+                ORDER BY val COLLATE NOCASE
+                """,
+                parametros,
+            ).fetchall()
+        ]
+
+        medicacoes = [
+            row[0] for row in conn.execute(
+                f"""
+                SELECT DISTINCT TRIM(m.nome) AS val
+                FROM MEDICACAO m
+                JOIN TRATAMENTO t ON t.id_tratamento = m.id_tratamento
+                JOIN PACIENTE p ON p.id_paciente = t.id_paciente
+                {where_pac}
+                {"AND" if where_pac else "WHERE"} m.nome IS NOT NULL AND TRIM(m.nome) != ''
+                ORDER BY val COLLATE NOCASE
+                """,
+                parametros,
+            ).fetchall()
+        ]
+
+        fatores_raw = conn.execute(
+            f"""
+            SELECT DISTINCT TRIM(p.fatores_risco) AS val
+            FROM PACIENTE p
+            {where_pac}
+            {"AND" if where_pac else "WHERE"} p.fatores_risco IS NOT NULL AND TRIM(p.fatores_risco) != ''
+            """,
+            parametros,
+        ).fetchall()
+
+        fatores_set = set()
+        for row in fatores_raw:
+            for item in row[0].split(","):
+                limpo = item.strip()
+                if limpo:
+                    fatores_set.add(limpo)
+
+        return {
+            "microareas": microareas,
+            "tratamentos": tratamentos,
+            "medicacoes": medicacoes,
+            "fatores_risco": sorted(fatores_set, key=lambda x: x.lower()),
+        }
+    finally:
+        conn.close()
+
+
 def list_pacientes(q=None, sexo=None, ultima_visita=None,
                    ultima_visita_inicio=None, ultima_visita_fim=None,
-                   microarea=None, page=1, limit=20):
-    """Lista pacientes com busca, filtros e paginação no servidor.
-
-    Busca textual por prefixo de nome (case-insensitive, usa
-    idx_paciente_nome_busca) ou de CPF. Os filtros são combinados com AND.
-    Retorna uma tupla (linhas da página, total de registros filtrados).
-    """
+                   microarea=None, faixa_etaria=None, tratamento=None,
+                   medicacao=None, fator_risco=None, page=1, limit=20):
+    """Lista pacientes com busca, filtros combináveis e paginação no servidor."""
     condicoes = []
     params = []
 
     termo = (q or "").strip()
     if termo:
         busca = []
-        # Escapa curingas do LIKE para tratar a entrada como texto literal.
-        prefixo = (termo.replace("\\", "\\\\")
-                        .replace("%", "\\%")
-                        .replace("_", "\\_") + "%")
-        busca.append("nome COLLATE NOCASE LIKE ? ESCAPE '\\'")
+        prefixo = _escapar_like(termo) + "%"
+        busca.append("p.nome COLLATE NOCASE LIKE ? ESCAPE '\\'")
         params.append(prefixo)
 
         digitos = "".join(ch for ch in termo if ch.isdigit())
         if digitos:
-            busca.append("cpf LIKE ?")
+            busca.append("p.cpf LIKE ?")
             params.append(digitos + "%")
 
         condicoes.append("(" + " OR ".join(busca) + ")")
 
     if sexo:
-        condicoes.append("sexo = ?")
+        condicoes.append("p.sexo = ?")
         params.append(sexo)
 
     if ultima_visita:
-        condicoes.append("ultima_visita = ?")
+        condicoes.append("p.ultima_visita = ?")
         params.append(ultima_visita)
     else:
         if ultima_visita_inicio:
-            condicoes.append("ultima_visita >= ?")
+            condicoes.append("p.ultima_visita >= ?")
             params.append(ultima_visita_inicio)
         if ultima_visita_fim:
-            condicoes.append("ultima_visita <= ?")
+            condicoes.append("p.ultima_visita <= ?")
             params.append(ultima_visita_fim)
 
-    # None = sem restricao territorial; "" = pacientes sem microarea vinculada.
     if microarea is not None:
-        condicoes.append("COALESCE(microarea, '') = ?")
+        condicoes.append("COALESCE(p.microarea, '') = ?")
         params.append(microarea)
+
+    if faixa_etaria:
+        hoje = date.today()
+        if faixa_etaria == "0-17":
+            limite_min = _subtrair_anos(hoje, 18)
+            condicoes.append("p.data_nascimento > ?")
+            params.append(limite_min.isoformat())
+        elif faixa_etaria == "18-39":
+            limite_max = _subtrair_anos(hoje, 18)
+            limite_min = _subtrair_anos(hoje, 40)
+            condicoes.append("p.data_nascimento <= ? AND p.data_nascimento > ?")
+            params.extend([limite_max.isoformat(), limite_min.isoformat()])
+        elif faixa_etaria == "40-59":
+            limite_max = _subtrair_anos(hoje, 40)
+            limite_min = _subtrair_anos(hoje, 60)
+            condicoes.append("p.data_nascimento <= ? AND p.data_nascimento > ?")
+            params.extend([limite_max.isoformat(), limite_min.isoformat()])
+        elif faixa_etaria == "60+":
+            limite_max = _subtrair_anos(hoje, 60)
+            condicoes.append("p.data_nascimento <= ?")
+            params.append(limite_max.isoformat())
+
+    if tratamento:
+        condicoes.append(
+            """
+            EXISTS (
+                SELECT 1 FROM TRATAMENTO t
+                WHERE t.id_paciente = p.id_paciente
+                  AND (t.nome_tratamento COLLATE NOCASE LIKE ? ESCAPE '\\'
+                       OR t.condicao_relacionada COLLATE NOCASE LIKE ? ESCAPE '\\')
+            )
+            """
+        )
+        padrao_trat = "%" + _escapar_like(tratamento.strip()) + "%"
+        params.extend([padrao_trat, padrao_trat])
+
+    if medicacao:
+        condicoes.append(
+            """
+            EXISTS (
+                SELECT 1 FROM MEDICACAO m
+                JOIN TRATAMENTO t ON t.id_tratamento = m.id_tratamento
+                WHERE t.id_paciente = p.id_paciente
+                  AND m.nome COLLATE NOCASE LIKE ? ESCAPE '\\'
+            )
+            """
+        )
+        padrao_med = "%" + _escapar_like(medicacao.strip()) + "%"
+        params.append(padrao_med)
+
+    if fator_risco:
+        condicoes.append("p.fatores_risco COLLATE NOCASE LIKE ? ESCAPE '\\'")
+        params.append("%" + _escapar_like(fator_risco.strip()) + "%")
 
     where = (" WHERE " + " AND ".join(condicoes)) if condicoes else ""
     offset = (page - 1) * limit
@@ -485,16 +592,16 @@ def list_pacientes(q=None, sexo=None, ultima_visita=None,
     conn = get_connection()
     try:
         total = conn.execute(
-            "SELECT COUNT(*) FROM PACIENTE" + where, params
+            "SELECT COUNT(*) FROM PACIENTE p" + where, params
         ).fetchone()[0]
         cur = conn.execute(
             """
-            SELECT id_paciente, nome, cpf, data_nascimento, sexo, telefone,
-                   endereco, fatores_risco, ultima_visita, id_usuario, microarea
-            FROM PACIENTE
+            SELECT p.id_paciente, p.nome, p.cpf, p.data_nascimento, p.sexo, p.telefone,
+                   p.endereco, p.fatores_risco, p.ultima_visita, p.id_usuario, p.microarea
+            FROM PACIENTE p
             """
             + where
-            + " ORDER BY nome COLLATE NOCASE, id_paciente LIMIT ? OFFSET ?",
+            + " ORDER BY p.nome COLLATE NOCASE, p.id_paciente LIMIT ? OFFSET ?",
             params + [limit, offset],
         )
         return cur.fetchall(), total
@@ -504,7 +611,6 @@ def list_pacientes(q=None, sexo=None, ultima_visita=None,
 
 def update_paciente(id_paciente, nome, cpf, data_nascimento, sexo, telefone,
                     endereco, fatores_risco, ultima_visita, microarea=None):
-    """Atualiza os dados cadastrais de um paciente."""
     conn = get_connection()
     try:
         conn.execute(
@@ -524,7 +630,6 @@ def update_paciente(id_paciente, nome, cpf, data_nascimento, sexo, telefone,
 
 
 def delete_paciente(id_paciente):
-    """Exclui o paciente; tratamentos/medicações cascateiam pelo FK."""
     conn = get_connection()
     try:
         conn.execute(
@@ -537,12 +642,6 @@ def delete_paciente(id_paciente):
 
 
 def list_tratamentos_with_medicacoes(id_paciente):
-    """F08: lista tratamentos de um paciente com suas medicações agrupadas.
-
-    Usa LEFT JOIN para manter tratamentos ainda sem medicação cadastrada.
-    Retorna uma lista de dicionários, cada um com os campos de TRATAMENTO
-    e a chave `medicacoes` contendo os campos de MEDICACAO relacionados.
-    """
     conn = get_connection()
     try:
         linhas = conn.execute(
@@ -597,8 +696,6 @@ def list_tratamentos_with_medicacoes(id_paciente):
     return tratamentos
 
 
-# --- F09: escrita de tratamentos e medicações (somente GESTOR na API) ---
-
 def get_tratamento_by_id(id_tratamento):
     conn = get_connection()
     try:
@@ -651,7 +748,6 @@ def update_tratamento(id_tratamento, nome_tratamento, condicao_relacionada,
 
 
 def delete_tratamento(id_tratamento):
-    """Remove o tratamento; medicações cascateiam pela FK."""
     conn = get_connection()
     try:
         conn.execute(
@@ -727,16 +823,8 @@ def delete_medicacao(id_medicacao):
         conn.close()
 
 
-# --- Dashboard: indicadores resumidos (somente leitura) ---
-
 def get_dashboard_resumo(microarea=None):
-    """Totais e agrupamentos de PACIENTE, TRATAMENTO e MEDICACAO.
-
-    `microarea=None` consolida todas as microareas; qualquer outro valor
-    (inclusive "") restringe os indicadores a essa microarea. Valores vazios
-    ou nulos de condicao/forma sao reunidos em "Não informada" para que
-    nenhum registro fique fora dos graficos.
-    """
+    """Totais e agrupamentos de PACIENTE, TRATAMENTO e MEDICACAO."""
     parametros = [microarea] if microarea is not None else []
     where_paciente = (
         "WHERE COALESCE(microarea, '') = ?" if microarea is not None else ""
@@ -792,9 +880,9 @@ def get_dashboard_resumo(microarea=None):
             parametros,
         ).fetchall()
 
-        por_forma = conn.execute(
+        por_medicacao = conn.execute(
             f"""
-            SELECT COALESCE(NULLIF(TRIM(m.forma_farmaceutica), ''),
+            SELECT COALESCE(NULLIF(TRIM(m.nome), ''),
                             'Não informada') AS categoria,
                    COUNT(*) AS quantidade
             FROM MEDICACAO m
@@ -820,6 +908,7 @@ def get_dashboard_resumo(microarea=None):
         "agrupamentos": {
             "pacientes_por_sexo": agrupar(por_sexo),
             "tratamentos_por_condicao": agrupar(por_condicao),
-            "medicacoes_por_forma_farmaceutica": agrupar(por_forma),
+            "medicacoes_por_nome": agrupar(por_medicacao),
+            "medicacoes_por_forma_farmaceutica": agrupar(por_medicacao),
         },
     }

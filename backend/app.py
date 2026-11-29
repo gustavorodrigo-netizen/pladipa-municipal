@@ -1,23 +1,4 @@
-"""PLADIPA Municipal - Backend API (F01 Autenticacao + F02-F04 Pacientes).
-
-Rotas:
-- POST /api/auth/login
-- POST /api/auth/logout
-- GET  /api/me              (perfil do usuario autenticado, com microarea)
-- GET  /api/dashboard/resumo (indicadores agregados - leitura para todos os perfis)
-- GET  /api/pacientes       (busca, filtros e paginacao - F05/F07)
-- POST /api/pacientes       (GESTOR)
-- GET  /api/pacientes/:id
-- GET  /api/pacientes/:id/tratamentos (tratamentos + medicações - F08)
-- POST /api/pacientes/:id/tratamentos (GESTOR - F09)
-- PUT  /api/tratamentos/:id           (GESTOR - F09)
-- DELETE /api/tratamentos/:id         (GESTOR - F09)
-- POST /api/tratamentos/:id/medicacoes (GESTOR - F09)
-- PUT  /api/medicacoes/:id            (GESTOR - F09)
-- DELETE /api/medicacoes/:id          (GESTOR - F09)
-- PUT  /api/pacientes/:id   (GESTOR)
-- DELETE /api/pacientes/:id (GESTOR)
-"""
+"""PLADIPA Municipal - Backend API."""
 import functools
 import os
 import sqlite3
@@ -42,6 +23,7 @@ from database import (
     delete_paciente,
     delete_tratamento,
     get_dashboard_resumo,
+    get_filtros_opcoes,
     get_medicacao_by_id,
     get_paciente_by_cpf,
     get_paciente_by_id,
@@ -55,10 +37,10 @@ from database import (
 )
 
 FRONTEND_DIR = os.path.join(PROJECT_ROOT, "frontend")
+FAIXAS_ETARIAS_VALIDAS = {"0-17", "18-39", "40-59", "60+"}
 
 
 def parse_positive_int(nome, valor, padrao, maximo=None):
-    """Converte um parâmetro de query em inteiro positivo ou retorna erro."""
     if valor is None or valor == "":
         return padrao, None
     try:
@@ -73,7 +55,6 @@ def parse_positive_int(nome, valor, padrao, maximo=None):
 
 
 def parse_data_param(nome, valor):
-    """Valida uma data ISO (AAAA-MM-DD) vinda da query string."""
     if not valor:
         return None, None
     try:
@@ -83,11 +64,6 @@ def parse_data_param(nome, valor):
 
 
 def filtro_microarea():
-    """Filtro territorial efetivo para listagens e indicadores.
-
-    ACS ve exclusivamente sua microarea vinculada (ausencia equivale a "");
-    ENFERMEIRO e GESTOR veem todas, com filtro opcional via query string.
-    """
     usuario = request.usuario
     if usuario.get("tipo_perfil") == "ACS":
         return usuario.get("microarea") or ""
@@ -102,12 +78,10 @@ def create_app(seed_exemplo=True):
     )
     app.config["JSON_SORT_KEYS"] = False
 
-    # Inicializa banco (tabelas, perfis e dados de exemplo) na subida.
     with app.app_context():
         init_db(seed_exemplo=seed_exemplo)
 
     def page_auth(roles=None):
-        """Protege paginas HTML: redireciona para /login ou /pacientes."""
         def decorator(f):
             @functools.wraps(f)
             def wrapper(*args, **kwargs):
@@ -125,13 +99,8 @@ def create_app(seed_exemplo=True):
             return wrapper
         return decorator
 
-    # --- Autenticacao (F01) ---
-    app.add_url_rule(
-        "/api/auth/login", view_func=login_route, methods=["POST"]
-    )
-    app.add_url_rule(
-        "/api/auth/logout", view_func=logout_route, methods=["POST"]
-    )
+    app.add_url_rule("/api/auth/login", view_func=login_route, methods=["POST"])
+    app.add_url_rule("/api/auth/logout", view_func=logout_route, methods=["POST"])
 
     @app.route("/api/me", methods=["GET"])
     @authenticate()
@@ -141,10 +110,16 @@ def create_app(seed_exemplo=True):
     @app.route("/api/dashboard/resumo", methods=["GET"])
     @authenticate()
     def dashboard_resumo():
-        """Indicadores por microarea (ACS restrito a sua; demais, todas)."""
         return jsonify(get_dashboard_resumo(microarea=filtro_microarea())), 200
 
-    # --- Paginas ---
+    @app.route("/api/filtros/opcoes", methods=["GET"])
+    @authenticate()
+    def filtros_opcoes():
+        opcoes = get_filtros_opcoes(microarea=filtro_microarea())
+        if request.usuario.get("tipo_perfil") == "ACS":
+            opcoes["microareas"] = []
+        return jsonify(opcoes), 200
+
     @app.route("/")
     def index():
         return redirect("/pacientes")
@@ -171,12 +146,9 @@ def create_app(seed_exemplo=True):
     @app.route("/pacientes/<int:id_paciente>")
     @page_auth()
     def detalhes_paciente_page(id_paciente):
-        """F06: detalhes do paciente em modo leitura para todos os perfis."""
         return send_from_directory(FRONTEND_DIR, "paciente-detalhes.html")
 
-    # --- API de pacientes (F02, F03, F04) ---
     def parse_paciente_payload(data):
-        """Valida e normaliza os campos de PACIENTE. Retorna (dados, erro)."""
         nome = str(data.get("nome") or "").strip()
         cpf = "".join(ch for ch in str(data.get("cpf") or "") if ch.isdigit())
         data_nascimento = str(data.get("data_nascimento") or "").strip()
@@ -216,7 +188,6 @@ def create_app(seed_exemplo=True):
         }, None
 
     def parse_tratamento_payload(data):
-        """Valida os campos de TRATAMENTO. Retorna (dados, erro)."""
         nome = str(data.get("nome_tratamento") or "").strip()
         if not nome:
             return None, "Nome do tratamento é obrigatório"
@@ -228,7 +199,6 @@ def create_app(seed_exemplo=True):
         }, None
 
     def parse_medicacao_payload(data):
-        """Valida os campos obrigatórios de MEDICAÇÃO. Retorna (dados, erro)."""
         nome = str(data.get("nome") or "").strip()
         dosagem = str(data.get("dosagem") or "").strip()
         frequencia = str(data.get("frequencia") or "").strip()
@@ -251,7 +221,6 @@ def create_app(seed_exemplo=True):
     @app.route("/api/pacientes", methods=["GET"])
     @authenticate()
     def listar_pacientes():
-        """F05/F07: busca textual, filtros combináveis e paginação (R11)."""
         args = request.args
 
         page, erro = parse_positive_int("page", args.get("page"), 1)
@@ -265,19 +234,21 @@ def create_app(seed_exemplo=True):
         if sexo and sexo not in ("M", "F", "O"):
             return jsonify({"error": "Sexo deve ser M, F ou O"}), 400
 
-        ultima_visita, erro = parse_data_param(
-            "ultima_visita", args.get("ultima_visita")
-        )
+        faixa_etaria = (args.get("faixa_etaria") or "").strip() or None
+        if faixa_etaria and faixa_etaria not in FAIXAS_ETARIAS_VALIDAS:
+            return jsonify({"error": "Faixa etária inválida"}), 400
+
+        tratamento = (args.get("tratamento") or "").strip() or None
+        medicacao = (args.get("medicacao") or "").strip() or None
+        fator_risco = (args.get("fator_risco") or "").strip() or None
+
+        ultima_visita, erro = parse_data_param("ultima_visita", args.get("ultima_visita"))
         if erro:
             return jsonify({"error": erro}), 400
-        visita_inicio, erro = parse_data_param(
-            "ultima_visita_inicio", args.get("ultima_visita_inicio")
-        )
+        visita_inicio, erro = parse_data_param("ultima_visita_inicio", args.get("ultima_visita_inicio"))
         if erro:
             return jsonify({"error": erro}), 400
-        visita_fim, erro = parse_data_param(
-            "ultima_visita_fim", args.get("ultima_visita_fim")
-        )
+        visita_fim, erro = parse_data_param("ultima_visita_fim", args.get("ultima_visita_fim"))
         if erro:
             return jsonify({"error": erro}), 400
         if visita_inicio and visita_fim and visita_inicio > visita_fim:
@@ -292,6 +263,10 @@ def create_app(seed_exemplo=True):
             ultima_visita_inicio=visita_inicio,
             ultima_visita_fim=visita_fim,
             microarea=filtro_microarea(),
+            faixa_etaria=faixa_etaria,
+            tratamento=tratamento,
+            medicacao=medicacao,
+            fator_risco=fator_risco,
             page=page,
             limit=limit,
         )
@@ -317,12 +292,9 @@ def create_app(seed_exemplo=True):
     @app.route("/api/pacientes/<int:id_paciente>/tratamentos", methods=["GET"])
     @authenticate()
     def listar_tratamentos_paciente(id_paciente):
-        """F08: tratamentos e medicações em leitura para GESTOR/ACS/ENFERMEIRO."""
         if get_paciente_by_id(id_paciente) is None:
             return jsonify({"error": "Paciente não encontrado"}), 404
         return jsonify(list_tratamentos_with_medicacoes(id_paciente)), 200
-
-    # --- API de tratamentos e medicações (F09: somente GESTOR escreve) ---
 
     @app.route("/api/pacientes/<int:id_paciente>/tratamentos", methods=["POST"])
     @authenticate()
