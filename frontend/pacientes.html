@@ -7,7 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/static/style.css?v=salvia_creme_v8">
+    <link rel="stylesheet" href="/static/style.css?v=salvia_creme_v9">
 </head>
 <body class="app-page dashboard-page">
     <aside class="sidebar">
@@ -119,17 +119,33 @@
                             <p id="graficoCondicaoVazio" class="empty-message" hidden>Sem dados para exibir.</p>
                         </div>
                     </div>
-                    <div class="card grafico-card" id="cardGraficoMedicacoes">
+                    <div class="card grafico-card grafico-card-medicacoes" id="cardGraficoMedicacoes">
                         <div class="grafico-card-head">
-                            <h4>Medicações utilizadas</h4>
+                            <div class="grafico-card-heading">
+                                <h4>Medicações mais utilizadas</h4>
+                                <p class="grafico-card-sub">Top 8 por número de pacientes</p>
+                            </div>
                             <button type="button" id="abrirMedicacoesModalBtn" class="btn btn-small btn-secondary btn-auto">
                                 Ver mais
                             </button>
                         </div>
-                        <div class="grafico-canvas">
-                            <canvas id="graficoForma"></canvas>
-                            <p id="graficoFormaVazio" class="empty-message" hidden>Sem dados para exibir.</p>
+                        <div id="polifarmaciaResumo" class="medicacao-resumo" aria-live="polite">
+                            <span class="medicacao-resumo-item">
+                                <strong id="pacientesEmUso">&mdash;</strong> em uso contínuo
+                            </span>
+                            <span class="medicacao-resumo-sep" aria-hidden="true"></span>
+                            <span class="medicacao-resumo-item">
+                                <strong id="pacientesPolifarmacia">&mdash;</strong> em polifarmácia
+                                <span class="medicacao-resumo-note">(5+ medicações)</span>
+                            </span>
                         </div>
+                        <ol id="rankingMedicacoes" class="ranking-medicacoes" aria-label="Ranking das medicações mais utilizadas"></ol>
+                        <p id="rankingMedicacoesVazio" class="empty-message" hidden>Sem medicações registradas.</p>
+                        <p id="rankingMedicacoesAviso" class="ranking-aviso" hidden>Alguns pacientes não puderam ser carregados; os totais podem estar incompletos.</p>
+                        <p class="ranking-dica">Clique em uma medicação para filtrar os pacientes.</p>
+                        <!-- Nó legado mantido oculto para compatibilidade com testes existentes. -->
+                        <canvas id="graficoForma" hidden aria-hidden="true"></canvas>
+                        <p id="graficoFormaVazio" class="sr-only" hidden>Sem dados para exibir.</p>
                     </div>
                 </div>
 
@@ -138,8 +154,13 @@
             <div id="listError" class="error-message" role="alert" aria-live="polite"></div>
 
             <section id="pacientesLista" aria-labelledby="pacientesTitulo">
-                <div class="section-header">
+                <div class="section-header patients-section-header">
                     <h3 id="pacientesTitulo">Pacientes</h3>
+                    <div id="filtroMedicacaoChip" class="filtro-medicacao-chip" hidden>
+                        <span class="filtro-medicacao-chip-label">Medicação</span>
+                        <strong id="filtroMedicacaoNome"></strong>
+                        <button type="button" id="limparFiltroMedicacaoBtn" class="filtro-medicacao-chip-clear" aria-label="Limpar filtro de medicação">&times;</button>
+                    </div>
                 </div>
 
                 <form id="filtrosForm" data-secao="filtros" class="card filtros-card" role="search">
@@ -304,6 +325,6 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-    <script src="/static/pacientes.js?v=salvia_creme_v8"></script>
+    <script src="/static/pacientes.js?v=salvia_creme_v9"></script>
 </body>
 </html>

@@ -47,6 +47,15 @@
     const medicacoesDetalhesLista = document.getElementById("medicacoesDetalhesLista");
     const copiarMedicacoesBtn = document.getElementById("copiarMedicacoesBtn");
 
+    const rankingMedicacoes = document.getElementById("rankingMedicacoes");
+    const rankingMedicacoesVazio = document.getElementById("rankingMedicacoesVazio");
+    const rankingMedicacoesAviso = document.getElementById("rankingMedicacoesAviso");
+    const pacientesEmUsoEl = document.getElementById("pacientesEmUso");
+    const pacientesPolifarmaciaEl = document.getElementById("pacientesPolifarmacia");
+    const filtroMedicacaoChip = document.getElementById("filtroMedicacaoChip");
+    const filtroMedicacaoNome = document.getElementById("filtroMedicacaoNome");
+    const limparFiltroMedicacaoBtn = document.getElementById("limparFiltroMedicacaoBtn");
+
     const GRAFICOS = [
         {
             canvasId: "graficoSexo",
@@ -60,13 +69,6 @@
             vazioId: "graficoCondicaoVazio",
             chave: "tratamentos_por_condicao",
             tipo: "bar",
-            mostrarLegenda: false,
-        },
-        {
-            canvasId: "graficoForma",
-            vazioId: "graficoFormaVazio",
-            chave: "medicacoes_por_nome",
-            tipo: "doughnut",
             mostrarLegenda: false,
         },
     ];
@@ -97,6 +99,9 @@
     let sortDir = "asc";
     let pacientesPaginaAtual = [];
     let medicacoesTextoCopia = "";
+    let filtroMedicacaoChave = "";
+    let rankingToken = 0;
+    const cacheRankingMedicacoes = new Map();
 
     function mostrarErro(mensagem) {
         listError.textContent = mensagem;
@@ -199,6 +204,392 @@
 
         if (valores && valores.includes(valorAtual)) {
             selectEl.value = valorAtual;
+        }
+    }
+
+    function normalizarChaveMedicacao(nome) {
+        return String(nome || "")
+            .normalize("NFC")
+            .trim()
+            .replace(/\s+/g, " ")
+            .toLocaleLowerCase("pt-BR");
+    }
+
+    function formatarPercentual(valor, total) {
+        if (!total || total <= 0) return "0,0%";
+        return ((valor / total) * 100).toFixed(1).replace(".", ",") + "%";
+    }
+
+    function atualizarChipMedicacao(rotulo) {
+        if (!filtroMedicacaoChip || !filtroMedicacaoNome) return;
+        if (rotulo) {
+            filtroMedicacaoNome.textContent = rotulo;
+            filtroMedicacaoChip.hidden = false;
+        } else {
+            filtroMedicacaoNome.textContent = "";
+            filtroMedicacaoChip.hidden = true;
+        }
+    }
+
+    function marcarRankingAtivo(chave) {
+        if (!rankingMedicacoes) return;
+        rankingMedicacoes.querySelectorAll(".ranking-item").forEach((botao) => {
+            const ativo = Boolean(chave) && botao.dataset.medicacaoChave === chave;
+            botao.classList.toggle("is-active", ativo);
+            botao.setAttribute("aria-pressed", ativo ? "true" : "false");
+        });
+    }
+
+    function limparFiltroMedicacao(recarregar) {
+        if (medicacaoFiltro) medicacaoFiltro.value = "";
+        filtroMedicacaoChave = "";
+        atualizarChipMedicacao("");
+        marcarRankingAtivo("");
+        if (recarregar !== false) carregarPacientes(1);
+    }
+
+    function aplicarFiltroMedicacao(item) {
+        if (!item || !medicacaoFiltro) return;
+
+        if (filtroMedicacaoChave === item.chave && medicacaoFiltro.value) {
+            limparFiltroMedicacao(true);
+            return;
+        }
+
+        let opcao = Array.from(medicacaoFiltro.options).find(
+            (opt) => normalizarChaveMedicacao(opt.value) === item.chave
+        );
+        if (!opcao) {
+            opcao = document.createElement("option");
+            opcao.value = item.rotulo;
+            opcao.textContent = item.rotulo;
+            medicacaoFiltro.appendChild(opcao);
+        }
+        medicacaoFiltro.value = opcao.value;
+        filtroMedicacaoChave = item.chave;
+        atualizarChipMedicacao(item.rotulo);
+        marcarRankingAtivo(item.chave);
+        carregarPacientes(1);
+
+        const secao = document.getElementById("pacientesLista");
+        if (secao) secao.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function sincronizarFiltroMedicacaoManual() {
+        if (!medicacaoFiltro) return;
+        const valor = medicacaoFiltro.value;
+        if (valor) {
+            filtroMedicacaoChave = normalizarChaveMedicacao(valor);
+            atualizarChipMedicacao(valor);
+        } else {
+            filtroMedicacaoChave = "";
+                atualizarChipMedicacao("");
+        }
+        marcarRankingAtivo(filtroMedicacaoChave);
+    }
+
+    function montarGruposMedicacoes(pacientesComMedicacoes) {
+        const grupos = new Map();
+        let pacientesEmUso = 0;
+        let pacientesPolifarmacia = 0;
+
+        (pacientesComMedicacoes || []).forEach((registro) => {
+            const chavesDoPaciente = new Set();
+            const nomes = (registro && registro.nomes) || [];
+            nomes.forEach((nomeBruto) => {
+                const nome = String(nomeBruto || "").trim().replace(/\s+/g, " ");
+                if (!nome) return;
+                const chave = normalizarChaveMedicacao(nome);
+                if (!chave) return;
+
+                let grupo = grupos.get(chave);
+                if (!grupo) {
+                    grupo = { chave: chave, rotulos: new Map(), pacientes: new Set() };
+                    grupos.set(chave, grupo);
+                }
+                if (!chavesDoPaciente.has(chave)) {
+                    grupo.pacientes.add(registro.paciente.id_paciente);
+                    grupo.rotulos.set(nome, (grupo.rotulos.get(nome) || 0) + 1);
+                    chavesDoPaciente.add(chave);
+                }
+            });
+
+            if (chavesDoPaciente.size > 0) pacientesEmUso += 1;
+            if (chavesDoPaciente.size >= 5) pacientesPolifarmacia += 1;
+        });
+
+        const itens = Array.from(grupos.values()).map((grupo) => {
+            let rotulo = "";
+            let melhorContagem = -1;
+            grupo.rotulos.forEach((contagem, nome) => {
+                if (
+                    contagem > melhorContagem ||
+                    (contagem === melhorContagem && nome.localeCompare(rotulo, "pt-BR") < 0)
+                ) {
+                    melhorContagem = contagem;
+                    rotulo = nome;
+                }
+            });
+            return {
+                chave: grupo.chave,
+                rotulo: rotulo,
+                pacientes: grupo.pacientes.size,
+            };
+        });
+
+        itens.sort((a, b) => {
+            if (b.pacientes !== a.pacientes) return b.pacientes - a.pacientes;
+            return a.rotulo.localeCompare(b.rotulo, "pt-BR");
+        });
+
+        return { itens: itens, pacientesEmUso: pacientesEmUso, pacientesPolifarmacia: pacientesPolifarmacia };
+    }
+
+    function mostrarRankingCarregando() {
+        if (pacientesEmUsoEl) pacientesEmUsoEl.textContent = "—";
+        if (pacientesPolifarmaciaEl) pacientesPolifarmaciaEl.textContent = "—";
+        if (rankingMedicacoesAviso) rankingMedicacoesAviso.hidden = true;
+        if (!rankingMedicacoes) return;
+        rankingMedicacoes.hidden = false;
+        if (rankingMedicacoesVazio) rankingMedicacoesVazio.hidden = true;
+        rankingMedicacoes.innerHTML = "";
+        const item = document.createElement("li");
+        item.className = "ranking-loading";
+        item.textContent = "Calculando ranking por paciente...";
+        rankingMedicacoes.appendChild(item);
+    }
+
+    function renderizarRankingMedicacoes(itens, totalPacientes, pacientesEmUso, pacientesPolifarmacia) {
+        if (pacientesEmUsoEl) pacientesEmUsoEl.textContent = String(pacientesEmUso);
+        if (pacientesPolifarmaciaEl) pacientesPolifarmaciaEl.textContent = String(pacientesPolifarmacia);
+        if (rankingMedicacoesAviso) rankingMedicacoesAviso.hidden = true;
+        if (!rankingMedicacoes) return;
+
+        rankingMedicacoes.innerHTML = "";
+        const top = (itens || []).slice(0, 8);
+        const temDados = top.length > 0;
+        rankingMedicacoes.hidden = !temDados;
+        if (rankingMedicacoesVazio) {
+            rankingMedicacoesVazio.hidden = temDados;
+            if (!temDados) rankingMedicacoesVazio.textContent = "Sem medicações registradas.";
+        }
+        if (!temDados) return;
+
+        const maior = Math.max.apply(null, top.map((item) => item.pacientes)) || 1;
+        const basePercentual = totalPacientes > 0 ? totalPacientes : pacientesEmUso;
+
+        top.forEach((item, indice) => {
+            const li = document.createElement("li");
+            const botao = document.createElement("button");
+            botao.type = "button";
+            botao.className = "ranking-item";
+            botao.dataset.medicacaoChave = item.chave;
+
+            const ativo = item.chave === filtroMedicacaoChave;
+            botao.classList.toggle("is-active", ativo);
+            botao.setAttribute("aria-pressed", ativo ? "true" : "false");
+
+            const percentual = formatarPercentual(item.pacientes, basePercentual);
+            botao.setAttribute(
+                "aria-label",
+                item.rotulo + ": " + item.pacientes +
+                (item.pacientes === 1 ? " paciente" : " pacientes") +
+                ", " + percentual + " dos pacientes. Filtrar lista."
+            );
+
+            const posicao = document.createElement("span");
+            posicao.className = "ranking-posicao";
+            posicao.textContent = String(indice + 1);
+            posicao.setAttribute("aria-hidden", "true");
+
+            const nome = document.createElement("span");
+            nome.className = "ranking-nome";
+            nome.textContent = item.rotulo;
+
+            const barra = document.createElement("span");
+            barra.className = "ranking-barra";
+            barra.setAttribute("aria-hidden", "true");
+            const preenchimento = document.createElement("span");
+            preenchimento.className = "ranking-barra-fill";
+            preenchimento.style.width = Math.max((item.pacientes / maior) * 100, 4).toFixed(1) + "%";
+            barra.appendChild(preenchimento);
+
+            const valor = document.createElement("span");
+            valor.className = "ranking-valor";
+            const numero = document.createElement("strong");
+            numero.textContent = String(item.pacientes);
+            valor.appendChild(numero);
+            valor.appendChild(document.createTextNode(item.pacientes === 1 ? " paciente " : " pacientes "));
+            const percentualEl = document.createElement("span");
+            percentualEl.className = "ranking-percentual";
+            percentualEl.textContent = "· " + percentual;
+            valor.appendChild(percentualEl);
+
+            botao.appendChild(posicao);
+            botao.appendChild(nome);
+            botao.appendChild(barra);
+            botao.appendChild(valor);
+            botao.addEventListener("click", () => aplicarFiltroMedicacao(item));
+            li.appendChild(botao);
+            rankingMedicacoes.appendChild(li);
+        });
+
+        marcarRankingAtivo(filtroMedicacaoChave);
+    }
+
+    function renderizarRankingErro() {
+        if (pacientesEmUsoEl) pacientesEmUsoEl.textContent = "—";
+        if (pacientesPolifarmaciaEl) pacientesPolifarmaciaEl.textContent = "—";
+        if (rankingMedicacoesAviso) rankingMedicacoesAviso.hidden = true;
+        if (rankingMedicacoes) {
+            rankingMedicacoes.innerHTML = "";
+            rankingMedicacoes.hidden = true;
+        }
+        if (rankingMedicacoesVazio) {
+            rankingMedicacoesVazio.hidden = false;
+            rankingMedicacoesVazio.textContent = "Não foi possível calcular o ranking por paciente.";
+        }
+        if (medicacoesModalResumo) {
+            medicacoesModalResumo.textContent = "Não foi possível carregar as medicações.";
+        }
+        if (medicacoesDetalhesLista) medicacoesDetalhesLista.innerHTML = "";
+        if (copiarMedicacoesBtn) copiarMedicacoesBtn.disabled = true;
+        medicacoesTextoCopia = "";
+    }
+
+    async function buscarTodosPacientesEscopo(microareaValor) {
+        const pacientes = [];
+        let pagina = 1;
+        let totalPaginas = 1;
+
+        do {
+            const params = new URLSearchParams();
+            params.set("page", String(pagina));
+            params.set("limit", "100");
+            if ((perfil === "GESTOR" || perfil === "ENFERMEIRO") && microareaValor) {
+                params.set("microarea", microareaValor);
+            }
+
+            const res = await fetch(API_BASE + "/api/pacientes?" + params.toString(), {
+                credentials: "same-origin",
+            });
+            if (res.status === 401) {
+                window.location.href = "/login";
+                throw new Error("Sessão expirada.");
+            }
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data.error || "Erro ao carregar pacientes para o ranking.");
+            }
+            (data.pacientes || []).forEach((paciente) => pacientes.push(paciente));
+            totalPaginas = data.pagination ? data.pagination.total_pages : 1;
+            pagina += 1;
+        } while (pagina <= totalPaginas);
+
+        return pacientes;
+    }
+
+    async function buscarMedicacoesPaciente(paciente) {
+        const res = await fetch(
+            API_BASE + "/api/pacientes/" + paciente.id_paciente + "/tratamentos",
+            { credentials: "same-origin" }
+        );
+        if (res.status === 401) {
+            window.location.href = "/login";
+            throw new Error("Sessão expirada.");
+        }
+        const tratamentos = await res.json();
+        if (!res.ok) {
+            throw new Error(tratamentos.error || "Erro ao carregar medicações do paciente.");
+        }
+
+        const nomes = [];
+        (Array.isArray(tratamentos) ? tratamentos : []).forEach((tratamento) => {
+            (tratamento.medicacoes || []).forEach((medicacao) => {
+                if (medicacao && medicacao.nome) nomes.push(medicacao.nome);
+            });
+        });
+        return { paciente: paciente, nomes: nomes };
+    }
+
+    async function mapearComConcorrencia(itens, limite, tarefa) {
+        const resultados = new Array(itens.length);
+        let proximo = 0;
+        const totalTrabalhadores = Math.min(Math.max(1, limite), itens.length);
+
+        async function trabalhador() {
+            while (proximo < itens.length) {
+                const indice = proximo;
+                proximo += 1;
+                try {
+                    resultados[indice] = { ok: true, valor: await tarefa(itens[indice], indice) };
+                } catch (erro) {
+                    resultados[indice] = { ok: false, erro: erro };
+                }
+            }
+        }
+
+        await Promise.all(
+            Array.from({ length: totalTrabalhadores }, () => trabalhador())
+        );
+        return resultados;
+    }
+
+    async function carregarRankingMedicacoes(microareaValor, totalPacientes) {
+        const token = rankingToken + 1;
+        rankingToken = token;
+        mostrarRankingCarregando();
+        if (!rankingMedicacoes) return;
+
+        const chaveCache = (perfil || "") + "|" + (microareaValor || "");
+        let dados = cacheRankingMedicacoes.get(chaveCache);
+
+        try {
+            if (!dados) {
+                const pacientes = await buscarTodosPacientesEscopo(microareaValor);
+                const resultados = await mapearComConcorrencia(pacientes, 6, buscarMedicacoesPaciente);
+                const registros = [];
+                let falhas = 0;
+                resultados.forEach((resultado) => {
+                    if (resultado && resultado.ok) {
+                        registros.push(resultado.valor);
+                    } else {
+                        falhas += 1;
+                    }
+                });
+
+                if (falhas > 0 && registros.length === 0) {
+                    throw new Error("Não foi possível carregar as medicações dos pacientes.");
+                }
+
+                dados = montarGruposMedicacoes(registros);
+                dados.falhas = falhas;
+                if (falhas === 0) {
+                    cacheRankingMedicacoes.set(chaveCache, dados);
+                }
+            }
+
+            if (token !== rankingToken) return;
+
+            renderizarRankingMedicacoes(
+                dados.itens,
+                totalPacientes,
+                dados.pacientesEmUso,
+                dados.pacientesPolifarmacia
+            );
+            renderizarDetalhesMedicacoes(
+                dados.itens.map((item) => ({
+                    categoria: item.rotulo,
+                    quantidade: item.pacientes,
+                }))
+            );
+
+            if (dados.falhas && rankingMedicacoesAviso) {
+                rankingMedicacoesAviso.hidden = false;
+            }
+        } catch (erro) {
+            if (token !== rankingToken) return;
+            renderizarRankingErro();
         }
     }
 
@@ -569,8 +960,8 @@
         const total = medicacoes.reduce((acc, item) => acc + (item.quantidade || 0), 0);
         if (medicacoesModalResumo) {
             medicacoesModalResumo.textContent =
-                "Total de " + total + (total === 1 ? " prescrição" : " prescrições") +
-                " distribuídas em " + medicacoes.length +
+                "Total de " + total + (total === 1 ? " registro de uso" : " registros de uso") +
+                " em " + medicacoes.length +
                 (medicacoes.length === 1 ? " medicação." : " medicações distintas.");
         }
 
@@ -597,17 +988,14 @@
             nome.appendChild(cor);
             nome.appendChild(texto);
 
-            const pct = total > 0
-                ? (((item.quantidade || 0) / total) * 100).toFixed(1).replace(".", ",")
-                : "0,0";
             const badge = document.createElement("span");
             badge.className = "condicao-qtd";
-            badge.textContent = (item.quantidade || 0) + ((item.quantidade || 0) === 1 ? " item" : " itens") + " (" + pct + "%)";
+            badge.textContent = (item.quantidade || 0) + ((item.quantidade || 0) === 1 ? " paciente" : " pacientes");
 
             li.appendChild(nome);
             li.appendChild(badge);
             medicacoesDetalhesLista.appendChild(li);
-            linhasCopia.push("- " + item.categoria + ": " + (item.quantidade || 0) + ((item.quantidade || 0) === 1 ? " item" : " itens"));
+            linhasCopia.push("- " + item.categoria + ": " + (item.quantidade || 0) + ((item.quantidade || 0) === 1 ? " paciente" : " pacientes"));
         });
 
         medicacoesTextoCopia = linhasCopia.join("\n");
@@ -641,16 +1029,16 @@
         }
 
         const condicoes = data.agrupamentos.tratamentos_por_condicao || [];
-        const medicacoes = data.agrupamentos.medicacoes_por_nome || [];
         totalPacientesEl.textContent = String(data.totais.pacientes);
         totalTratamentosEl.textContent = String(data.totais.tratamentos);
         totalMedicacoesEl.textContent = String(data.totais.medicacoes);
         if (totalCondicoesEl) totalCondicoesEl.textContent = String(condicoes.length);
-        renderizarDetalhesMedicacoes(medicacoes);
 
         GRAFICOS.forEach((cfg) => {
             renderizarGrafico(cfg, data.agrupamentos[cfg.chave] || []);
         });
+
+        await carregarRankingMedicacoes(params.get("microarea") || "", data.totais.pacientes);
     }
 
     async function confirmarExclusao() {
@@ -670,6 +1058,7 @@
         const destino = tbody.children.length === 1 && paginaAtual > 1
             ? paginaAtual - 1
             : paginaAtual;
+        cacheRankingMedicacoes.clear();
         await Promise.all([carregarPacientes(destino), carregarResumo(), carregarOpcoesFiltros()]);
     }
 
@@ -727,6 +1116,9 @@
     ].forEach((campo) => {
         if (campo) {
             campo.addEventListener("change", () => {
+                if (campo === medicacaoFiltro) {
+                    sincronizarFiltroMedicacaoManual();
+                }
                 carregarPacientes(1);
                 if (campo === microareaFiltro) {
                     carregarResumo();
@@ -741,13 +1133,17 @@
         faixaEtariaFiltro.value = "";
         microareaFiltro.value = "";
         tratamentoFiltro.value = "";
-        medicacaoFiltro.value = "";
+        limparFiltroMedicacao(false);
         fatorRiscoFiltro.value = "";
         visitaInicio.value = "";
         visitaFim.value = "";
         carregarPacientes(1);
         carregarResumo();
     });
+
+    if (limparFiltroMedicacaoBtn) {
+        limparFiltroMedicacaoBtn.addEventListener("click", () => limparFiltroMedicacao(true));
+    }
 
     paginaAnterior.addEventListener("click", () => {
         if (paginaAtual > 1) carregarPacientes(paginaAtual - 1);

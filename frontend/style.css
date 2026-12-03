@@ -231,12 +231,103 @@ body.dashboard-page { display: flex; align-items: stretch; }
 .kpi-desc { display: block; margin-top: 8px; color: var(--text-muted); font-size: .8rem; }
 
 /* Charts */
-.resumo-graficos { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 16px; }
+.resumo-graficos { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
 .grafico-card h4 { color: var(--green-ink); font-size: .98rem; margin-bottom: 14px; }
 .grafico-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
 .grafico-card-head h4 { margin: 0; }
+.grafico-card-heading { min-width: 0; }
+.grafico-card-sub { margin-top: 2px; color: var(--text-muted); font-size: .78rem; }
 .grafico-canvas { position: relative; height: 250px; }
 .grafico-canvas canvas { width: 100% !important; height: 100% !important; }
+
+/* Ranking de medicacoes */
+.grafico-card-medicacoes { grid-column: 1 / -1; }
+.medicacao-resumo {
+  display: flex; align-items: center; gap: 10px 12px; flex-wrap: wrap;
+  margin: 0 0 10px; padding: 9px 12px;
+  background: #eef4f0; border: 1px solid var(--sage-border); border-radius: var(--radius-sm);
+  color: var(--text-muted); font-size: .8rem;
+}
+.medicacao-resumo-item { display: inline-flex; align-items: baseline; gap: 5px; }
+.medicacao-resumo-item strong {
+  color: var(--green-ink); font-size: .95rem; font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.medicacao-resumo-sep { width: 1px; height: 16px; background: var(--sage-border); }
+.medicacao-resumo-note { color: var(--text-muted); font-size: .72rem; }
+.ranking-medicacoes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.ranking-item {
+  display: grid; grid-template-columns: 26px minmax(180px, 1.5fr) minmax(120px, 2fr) auto;
+  grid-template-areas: "pos nome barra valor";
+  align-items: center; gap: 12px; width: 100%; padding: 8px 10px;
+  border: 1px solid transparent; border-radius: var(--radius-sm);
+  background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  transition: background-color .15s, border-color .15s, box-shadow .15s;
+}
+.ranking-item:hover { background: #eef4f0; }
+.ranking-item.is-active { background: #d5e2d7; border-color: var(--green-ink); }
+.ranking-item:focus-visible { outline: none; box-shadow: var(--focus); }
+.ranking-posicao {
+  grid-area: pos; display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; border-radius: 50%; background: #eef4f0;
+  color: var(--green-ink); font-size: .72rem; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.ranking-item.is-active .ranking-posicao { background: var(--green-ink); color: var(--cream-bg); }
+.ranking-nome {
+  grid-area: nome; min-width: 0; color: var(--text-main); font-size: .86rem; font-weight: 600;
+  line-height: 1.3; overflow-wrap: anywhere;
+}
+.ranking-barra {
+  grid-area: barra; display: block; height: 10px; min-width: 60px; overflow: hidden;
+  background: #eef4f0; border-radius: 999px;
+}
+.ranking-barra-fill {
+  display: block; height: 100%; background: var(--green-ink);
+  border-radius: inherit; transition: width .35s ease;
+}
+.ranking-valor {
+  grid-area: valor; color: var(--text-muted); font-size: .8rem; line-height: 1.2;
+  text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.ranking-valor strong { color: var(--green-ink); font-size: .9rem; font-weight: 800; }
+.ranking-percentual { color: var(--text-muted); }
+.ranking-dica { margin: 6px 2px 0; color: var(--text-muted); font-size: .75rem; }
+.ranking-loading { list-style: none; padding: 16px 8px; text-align: center; color: var(--text-muted); font-size: .85rem; }
+.ranking-aviso { margin: 6px 2px 0; color: var(--green-ink); font-size: .75rem; font-weight: 600; }
+.grafico-card-medicacoes .empty-message { padding: 18px 8px; }
+
+/* Filtro de medicacao ativo */
+.patients-section-header { flex-wrap: wrap; }
+.filtro-medicacao-chip {
+  display: inline-flex; align-items: center; gap: 8px; max-width: 100%;
+  padding: 5px 6px 5px 12px; background: #eef4f0;
+  border: 1px solid var(--sage-border); border-radius: 999px; color: var(--green-ink); font-size: .8rem;
+}
+.filtro-medicacao-chip-label {
+  color: var(--text-muted); font-size: .68rem; font-weight: 700;
+  letter-spacing: .04em; text-transform: uppercase;
+}
+.filtro-medicacao-chip strong { min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+.filtro-medicacao-chip-clear {
+  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--sage-border);
+  background: #fffdf9; color: var(--green-ink); font-family: inherit; font-size: 1rem;
+  line-height: 1; cursor: pointer; transition: background-color .15s, color .15s, border-color .15s;
+}
+.filtro-medicacao-chip-clear:hover { background: var(--green-ink); border-color: var(--green-ink); color: #faf8f3; }
+.filtro-medicacao-chip-clear:focus-visible { outline: none; box-shadow: var(--focus); }
+
+@media (max-width: 720px) {
+  .ranking-item {
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "pos nome valor"
+      "pos barra barra";
+    row-gap: 8px;
+  }
+  .ranking-barra { min-width: 0; }
+  .ranking-valor { font-size: .76rem; }
+}
 
 /* Filters card */
 .filtros-card { padding: 22px 24px; margin-bottom: 22px; }
@@ -551,3 +642,8 @@ body.dashboard-page { display: flex; align-items: stretch; }
 }
 
 .btn-copy-inline.copied { color: #166534; background: #edf7ef; border-color: #b7d2bc; }
+
+@media print {
+  .ranking-item { display: grid !important; }
+  .ranking-dica, .filtro-medicacao-chip { display: none !important; }
+}
